@@ -1,0 +1,56 @@
+{
+  "build_method": "metadata_token_filter_v2",
+  "source_dataset": "data/processed/movies_final.parquet",
+  "role_columns": {
+    "genres": "genre",
+    "directors": "director",
+    "writers": "writer",
+    "cast": "cast",
+    "production_countries": "country",
+    "release_date": "decade",
+    "runtime": "runtime"
+  },
+  "core_roles": [
+    "genre",
+    "director",
+    "writer",
+    "cast"
+  ],
+  "cast_limit": 3,
+  "min_tokens": 2,
+  "runtime_buckets": {
+    "short": "<40",
+    "medium": "40-79",
+    "standard": "80-119",
+    "long": ">=120"
+  },
+  "merge_prefixes": [
+    "baron",
+    "baroness",
+    "count",
+    "countess",
+    "dame",
+    "duchess",
+    "duke",
+    "earl",
+    "ii",
+    "iii",
+    "iv",
+    "jr",
+    "jr.",
+    "lady",
+    "lord",
+    "president",
+    "prince",
+    "princess",
+    "sir",
+    "sr",
+    "sr.",
+    "v"
+  ],
+  "n_source": 388241,
+  "n_kept": 386886,
+  "n_excluded": 1355,
+  "n_excluded_no_core": 1053,
+  "n_excluded_few_tokens": 302
+}

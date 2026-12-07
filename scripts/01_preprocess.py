@@ -1,4 +1,4 @@
-"""Preprocess raw movie data into Phase 3 artifacts."""
+"""Preprocess raw movie data into the archived Phase 3 baseline."""
 
 import pandas as pd
 

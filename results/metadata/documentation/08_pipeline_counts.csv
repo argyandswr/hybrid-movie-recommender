@@ -1,0 +1,6 @@
+﻿stage,rows,removed,reason
+raw,443610,,dataset mentah
+after_deduplication,429755,13855.0,ID kembar
+has_semantic_text,396254,33501.0,ketiga kolom teks kosong
+english_only,388241,8013.0,overview non-Inggris atau kosong
+modeling_dataset,386886,1355.0,metadata tidak cukup

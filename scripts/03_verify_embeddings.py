@@ -7,15 +7,15 @@ from pathlib import Path
 import numpy as np
 
 from movie_recommender.utils.paths import (
-    SEMANTIC_ARTIFACTS_DIR,
-    SEMANTIC_BASELINE_ARTIFACTS_DIR,
+    SEMANTIC_BASELINE_ARCHIVE_DIR,
+    SEMANTIC_OUTPUT_DIR,
 )
 
 SPOT_CHECK_IDS = (27205, 157336, 155, 862)
 
 ARTIFACT_DIRS = {
-    "final": SEMANTIC_ARTIFACTS_DIR,
-    "baseline": SEMANTIC_BASELINE_ARTIFACTS_DIR,
+    "final": SEMANTIC_OUTPUT_DIR,
+    "baseline": SEMANTIC_BASELINE_ARCHIVE_DIR,
 }
 
 
@@ -28,7 +28,7 @@ def parse_args() -> argparse.Namespace:
         nargs="?",
         choices=sorted(ARTIFACT_DIRS),
         default="final",
-        help="Artifact set to verify. Defaults to the final English-only set.",
+        help="Artifact set to verify. Defaults to the modeling dataset.",
     )
     parser.add_argument(
         "--dir",

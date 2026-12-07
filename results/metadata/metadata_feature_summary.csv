@@ -1,0 +1,14 @@
+metric,value
+rows,386886
+vocab_size,709132
+nnz,3598847
+dtype,float32
+zero_rows,0
+row_nnz_min,2
+row_nnz_median,9.0
+row_nnz_max,575
+row_nnz_matches_token_count,True
+cast_limit,3
+binary,True
+min_df,1
+token_pattern,(?u)\b\w+\b

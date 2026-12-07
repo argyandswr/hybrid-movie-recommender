@@ -1,0 +1,22 @@
+{
+  "method": "exact_blockwise_fusion",
+  "normalization": "minmax_per_query",
+  "exclude_self": "nan_before_normalization",
+  "weight_formula": "alpha * semantic_norm + (1 - alpha) * metadata_norm",
+  "alphas": [
+    0.0,
+    0.2,
+    0.4,
+    0.5,
+    0.6,
+    0.8,
+    1.0
+  ],
+  "block_size": 128,
+  "device": "cuda",
+  "n_movies": 386886,
+  "rows_per_alpha": 3868860,
+  "elapsed_seconds": 4158.24,
+  "peak_vram_mib": 2847.3,
+  "created_at_utc": "2026-11-28T10:10:52.834296+00:00"
+}

@@ -1,4 +1,4 @@
-"""Generate SBERT embeddings for Phase 3."""
+"""Generate SBERT embeddings for the archived Phase 3 baseline."""
 
 import json
 import time
@@ -13,7 +13,6 @@ from sentence_transformers import SentenceTransformer
 from movie_recommender.features.sbert import encode_semantic_texts
 from movie_recommender.utils.paths import (
     MOVIES_PARQUET,
-    RESULTS_DIR,
     SEMANTIC_BASELINE_ARTIFACTS_DIR,
 )
 
@@ -120,7 +119,7 @@ def main() -> None:
         "token_max": int(token_lengths.max()),
     }
     pd.Series(summary, name="value").to_csv(
-        RESULTS_DIR / "semantic_text_audit.csv",
+        SEMANTIC_BASELINE_ARTIFACTS_DIR / "semantic_text_audit.csv",
         index_label="metric",
     )
 

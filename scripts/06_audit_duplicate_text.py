@@ -15,13 +15,9 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from movie_recommender.utils.paths import MODELING_DATASET, RESULTS_DIR
 
-from movie_recommender.utils.paths import (
-    DATA_PROCESSED_DIR,
-    RESULTS_DIR,
-)
-
-MOVIES_PARQUET = DATA_PROCESSED_DIR / "movies_final.parquet"
+MOVIES_PARQUET = MODELING_DATASET
 
 DEFAULT_OUTPUT_CSV = RESULTS_DIR / "semantic_duplicate_audit.csv"
 DEFAULT_SUMMARY_CSV = RESULTS_DIR / "semantic_duplicate_summary.csv"
@@ -38,8 +34,8 @@ SAMPLE_MEMBERS = 5
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description=(
-            "Audit teks kembar pada dataset final dan ukur pengaruhnya terhadap "
-            "tabel top-K."
+            "Audit teks kembar pada dataset pemodelan dan ukur pengaruhnya "
+            "terhadap tabel top-K."
         )
     )
     parser.add_argument(

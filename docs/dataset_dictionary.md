@@ -81,16 +81,24 @@ string kosong dan film tersebut tidak diikutkan dalam encoding SBERT.
 
 ### 3.2 Fitur metadata
 
-| Kolom | Missing | Peran |
+| Kolom | Missing di dataset pemodelan | Peran |
 |---|---:|---|
-| `genres` | 83.793 | Genre film |
-| `directors` | 10.003 | Sutradara |
-| `writers` | 64.952 | Penulis |
-| `cast` | 69.641 | Aktor |
+| `genres` | 64.213 (16,60 persen) | Genre film |
+| `directors` | 7.929 (2,05 persen) | Sutradara |
+| `writers` | 58.426 (15,10 persen) | Penulis |
+| `cast` | 58.918 (15,23 persen) | Aktor |
+| `production_countries` | 96.255 (24,88 persen) | Negara produksi |
+| `release_date` | 13.378 (3,46 persen) | Tanggal rilis, dipakai sebagai dekade |
+| `runtime` | 0 | Durasi film, dipakai sebagai bucket |
 
-Keempat kolom ini belum diproses pada Phase 3. Rencananya digunakan pada
-Phase 4 dengan representasi bag-of-words yang mempertahankan peran metadata
-melalui prefiks seperti `genre_`, `director_`, dan `cast_`.
+Ketujuh kolom ini dipakai pada dataset pemodelan 386.886 film. Representasinya
+mempertahankan peran metadata melalui prefiks seperti `genre_`, `director_`,
+`writer_`, `cast_`, `country_`, `decade_`, dan `runtime_`. Jumlah aktor dibatasi
+`CAST_LIMIT = 3`.
+
+Konfigurasi filter dan bucket ada di `results/final_dataset/config.json`.
+Validasi tingkat film bisa dilihat di
+`results/final_dataset/metadata_token_audit.parquet`.
 
 ## 4. Format Nilai Metadata
 
@@ -145,13 +153,22 @@ pemilihan record, bukan ukuran kualitas film.
 
 | Artefak | Jumlah baris | Keterangan |
 |---|---:|---|
-| `data/processed/movies.parquet` | 429.755 | Master dataset setelah deduplikasi |
-| `artifacts/semantic_baseline/semantic_text.parquet` | 429.755 | ID dan `semantic_text` |
-| `artifacts/semantic_baseline/token_lengths.parquet` | 396.254 | Panjang token untuk teks non-kosong |
-| `artifacts/semantic_baseline/embeddings.npy` | 396.254 | Embedding SBERT 768 dimensi |
-| `artifacts/semantic_baseline/movie_ids.npy` | 396.254 | ID film yang sejajar dengan baris embedding |
+| `data/processed/movies.parquet` | 429.755 | Master setelah deduplikasi |
+| `data/processed/movies_final.parquet` | 388.241 | Setelah filter bahasa |
+| `results/final_dataset/movies_modeling.parquet` | 386.886 | Dataset pemodelan setelah filter metadata |
+| `results/final_dataset/metadata_token_audit.parquet` | 388.241 | Audit token metadata sebelum filter akhir |
+| `artifacts/archive/semantic_baseline/semantic_text.parquet` | 429.755 | Baseline `semantic_text` |
+| `artifacts/archive/semantic_baseline/token_lengths.parquet` | 396.254 | Panjang token baseline untuk teks non-kosong |
+| `artifacts/archive/semantic_baseline/embeddings.npy` | 396.254 | Baseline embedding SBERT 768 dimensi |
+| `artifacts/archive/semantic_baseline/movie_ids.npy` | 396.254 | ID baseline yang sejajar dengan baris embedding |
+| `results/semantic/semantic_text.parquet` | 386.886 | `semantic_text` dataset pemodelan |
+| `results/semantic/embeddings.npy` | 386.886 | Embedding dataset pemodelan, 768 dimensi |
+| `results/recommendations/semantic_all_top10.csv` | 3.868.860 | Top-10 untuk setiap film |
+| `results/semantic_duplicate_summary.csv` | 14 | Ringkasan audit teks kembar |
 
 ## 7. Ketersediaan Teks dan Metadata
+
+**Master 429.755 film**
 
 | Kelompok | Jumlah |
 |---|---:|
@@ -161,15 +178,36 @@ pemilihan record, bukan ukuran kualitas film.
 | Film tanpa `semantic_text` tetapi punya metadata | 33.405 |
 | Film tanpa `semantic_text` dan tanpa metadata | 96 |
 
-Film tanpa `semantic_text` tetap disimpan di master dataset. Mereka tidak
-memperoleh embedding semantik, tetapi masih berpotensi digunakan oleh
-metadata pipeline pada Phase 4.
+**Dataset pemodelan 386.886 film**
+
+| Kelompok | Jumlah |
+|---|---:|
+| Film setelah filter bahasa | 388.241 |
+| Dibuang karena tidak punya token inti | 1.053 |
+| Dibuang karena total token kurang dari dua | 302 |
+| Dataset pemodelan akhir | 386.886 |
+| Film tanpa `semantic_text` | 0 |
+
+Film tanpa `semantic_text` tetap disimpan di master, tetapi tidak masuk dataset
+pemodelan. Dataset pemodelan hanya berisi film yang punya teks dan metadata
+yang cukup untuk kedua jalur fitur.
 
 ## 8. Keterbatasan Data
 
-- 33.501 film tidak memiliki teks semantik dan tidak dapat direpresentasikan
-  oleh pipeline SBERT.
-- 96 film tidak memiliki teks semantik maupun metadata yang dapat digunakan.
+- Di master, 33.501 film tidak memiliki teks semantik. Film-film itu tidak
+  masuk dataset pemodelan 386.886.
+- Di master, 96 film tidak memiliki teks semantik maupun metadata yang dapat
+  digunakan.
+- Dataset pemodelan masih memiliki metadata kosong: `genres` 16,60 persen,
+  `writers` 15,10 persen, `cast` 15,23 persen, dan
+  `production_countries` 24,88 persen.
+- Ada 12 film dengan `overview` yang tidak bisa dipakai sebagai konten: 9
+  placeholder, 2 URL, dan 1 tanpa huruf. Film-film ini tetap di-encode,
+  sehingga embedding-nya tidak mengandung informasi tema. Jumlahnya 0,0031
+  persen dari dataset.
+- Sebanyak 2.872 film berbagi `semantic_text` dengan film lain. Pasangan
+  seperti ini punya similarity 1,0 karena kesamaan literal, bukan kesamaan
+  tema.
 - Sebagian nilai `original_language` tidak konsisten dengan
   `spoken_languages`.
 - Dataset tidak memiliki interaksi user-item, sehingga evaluasi tidak dapat

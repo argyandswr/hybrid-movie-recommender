@@ -1,0 +1,8 @@
+﻿role,films_with_role,percent_films,mean_per_film,max_per_film
+genre,322673,83.4,1.429,11
+director,378957,97.95,1.132,404
+writer,328460,84.9,1.595,171
+cast,327924,84.76,2.377,3
+country,290631,75.12,0.869,59
+decade,373508,96.54,0.965,1
+runtime,361488,93.44,0.934,1

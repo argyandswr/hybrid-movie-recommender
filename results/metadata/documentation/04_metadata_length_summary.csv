@@ -1,0 +1,14 @@
+﻿metrik,nilai
+films,386886
+unique_metadata_text,379320
+films_with_duplicate_text,11018
+duplicate_groups,3452
+largest_duplicate_group,67
+token_count_min,2
+token_count_median,9
+token_count_p90,13
+token_count_p99,17
+token_count_max,575
+char_length_median,172
+char_length_max,14008
+token_occurrences_total,3598847

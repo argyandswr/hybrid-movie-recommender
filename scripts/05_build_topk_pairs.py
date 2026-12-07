@@ -1,6 +1,6 @@
 """Build top-K semantic recommendation pairs for every movie.
 
-The full score matrix is 388241 x 388241 and cannot be materialised, so the
+The full score matrix is 386886 x 386886 and cannot be materialised, so the
 computation is streamed per block: score one block of query movies against all
 movies, keep the K best neighbours, then move to the next block.
 """
@@ -16,9 +16,9 @@ import pandas as pd
 import torch
 
 from movie_recommender.utils.paths import (
-    DATA_PROCESSED_DIR,
+    MODELING_DATASET,
     RESULTS_DIR,
-    SEMANTIC_ARTIFACTS_DIR,
+    SEMANTIC_OUTPUT_DIR,
 )
 
 DEFAULT_OUTPUT_DIR = RESULTS_DIR / "recommendations"
@@ -38,8 +38,8 @@ MOVIE_COLUMNS = [
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description=(
-            "Hitung top-K cosine similarity untuk setiap film pada dataset final. "
-            "Embedding dibaca dari artifacts/semantic/."
+            "Hitung top-K cosine similarity untuk setiap film pada dataset "
+            "pemodelan. Embedding dibaca dari results/semantic/."
         )
     )
     parser.add_argument(
@@ -103,8 +103,8 @@ def resolve_device(requested: str | None) -> str:
 
 
 def load_inputs(limit: int | None) -> tuple[np.ndarray, np.ndarray, int]:
-    embeddings = np.load(SEMANTIC_ARTIFACTS_DIR / "embeddings.npy")
-    movie_ids = np.load(SEMANTIC_ARTIFACTS_DIR / "movie_ids.npy")
+    embeddings = np.load(SEMANTIC_OUTPUT_DIR / "embeddings.npy")
+    movie_ids = np.load(SEMANTIC_OUTPUT_DIR / "movie_ids.npy")
 
     if embeddings.ndim != 2:
         raise ValueError("embeddings.npy harus berupa matriks dua dimensi")
@@ -202,12 +202,12 @@ def build_pairs(
 
 def attach_metadata(raw_path: Path, output_path: Path) -> pd.DataFrame:
     movies = pd.read_parquet(
-        DATA_PROCESSED_DIR / "movies_final.parquet",
+        MODELING_DATASET,
         columns=MOVIE_COLUMNS,
     ).set_index("id")
 
     if not movies.index.is_unique:
-        raise ValueError("movies_final.parquet mengandung ID duplikat")
+        raise ValueError("Dataset pemodelan mengandung ID duplikat")
 
     pairs = pd.read_csv(raw_path)
 

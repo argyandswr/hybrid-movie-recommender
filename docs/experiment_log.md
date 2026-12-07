@@ -1,10 +1,16 @@
-# Experiment Log — Phase 3
+# Experiment Log - Phase 3
 
 Dokumen ini mencatat eksekusi teknis pipeline fitur teks semantik. Isinya
 meliputi lingkungan, konfigurasi, hasil, verifikasi, dan temuan awal. Dokumen
 ini **bukan** laporan hasil evaluasi rekomendasi formal.
 
-Tanggal pencatatan: 12 November 2026.
+> **Status dokumen:** Bagian 1-11 mendokumentasikan run baseline 396.254 film
+> pada 12 November 2026 dan disimpan sebagai arsip. Run aktif Phase 3 memakai
+> dataset pemodelan 386.886 film; ringkasannya ada di Bagian 12. Path artifact
+> pada bagian 1-11 mengikuti lokasi saat run; di repository sekarang baseline
+> disimpan di `artifacts/archive/semantic_baseline/`.
+
+Tanggal pencatatan baseline: 12 November 2026.
 
 ## 1. Ringkasan
 
@@ -37,7 +43,7 @@ Tanggal pencatatan: 12 November 2026.
 | RAM | ± 15,6 GB |
 | Parquet engine | pyarrow |
 
-## 3. Eksperimen 1 — Audit Dataset
+## 3. Eksperimen 1 - Audit Dataset
 
 **Tujuan:** memahami struktur dan kualitas data sebelum preprocessing.
 
@@ -66,7 +72,7 @@ Tanggal pencatatan: 12 November 2026.
 
 **Catatan:** empat tagline berisi nilai placeholder `none`, `n/a`, atau `-`.
 
-## 4. Eksperimen 2 — Deduplikasi
+## 4. Eksperimen 2 - Deduplikasi
 
 **Tujuan:** menghasilkan satu record per film dengan metadata terlengkap.
 
@@ -96,7 +102,7 @@ duplicate IDs: 0
 
 Verifikasi round-trip dengan `pd.testing.assert_frame_equal` berhasil.
 
-## 5. Eksperimen 3 — Pembentukan dan Audit Teks Semantik
+## 5. Eksperimen 3 - Pembentukan dan Audit Teks Semantik
 
 **Tujuan:** membentuk `semantic_text` dan mengukur panjang token sebelum
 encoding.
@@ -147,7 +153,7 @@ Field kosong dilewati.
 Keputusan baseline: pertahankan batas 512. Teks yang melebihi batas akan
 terpotong saat encoding.
 
-## 6. Eksperimen 4 — Encoding SBERT
+## 6. Eksperimen 4 - Encoding SBERT
 
 **Model:** `sentence-transformers/multi-qa-distilbert-cos-v1`
 
@@ -200,7 +206,7 @@ panjang teks seluruh dataset.
 | Shape movie_ids | `(396254,)` |
 | Dtype movie_ids | `int64` |
 | ID unik | 396.254 |
-| Norm sampel | 0,99999994–1,0000001 |
+| Norm sampel | 0,99999994-1,0000001 |
 | Nilai finite sampel | Ya |
 | Pembacaan ulang `mmap_mode="r"` | Berhasil |
 
@@ -228,7 +234,7 @@ sudah L2-normalized. Film query dikeluarkan dengan mengubah skornya menjadi
 | The Dark Knight | The Dark Knight Rises | 0,6963 | Franchise Batman/DC |
 | Toy Story | Toy Story 3 | 0,7221 | Sekuel resmi, lalu kartun lama |
 
-**Rentang skor empat query Inggris:** ± 0,52–0,72.
+**Rentang skor empat query Inggris:** ± 0,52-0,72.
 
 **Temuan kualitatif:**
 
@@ -254,8 +260,8 @@ Dua film dengan teks berbahasa Rusia diuji:
 
 | Query | Similarity | Komposisi `original_language` Top-10 |
 |---|---|---:|
-| Yegor's Grief (77994) | 0,80–0,83 | 7 `ru`, 3 `en` |
-| Sokrovishche (64060) | 0,77–0,80 | 6 `ru`, 4 `en` |
+| Yegor's Grief (77994) | 0,80-0,83 | 7 `ru`, 3 `en` |
+| Sokrovishche (64060) | 0,77-0,80 | 6 `ru`, 4 `en` |
 
 Similarity lebih tinggi daripada contoh film Inggris. Namun hasil ini **tidak**
 dapat diartikan sebagai kualitas rekomendasi yang lebih baik.
@@ -297,15 +303,140 @@ Cakupan:
 - `semantic_text` kosong tidak di-encode; film tetap berada di master dataset.
 - Encoding menggunakan model pretrained tanpa fine-tuning.
 
-## 12. Rencana Berikutnya
+## 12. Run Aktif - Dataset Pemodelan 386.886
+
+**Tanggal pencatatan:** 22 November 2026.
+
+Run ini menggantikan baseline sebagai acuan Phase 3. Populasi berubah dari
+396.254 film baseline menjadi 386.886 film dataset pemodelan setelah filter
+bahasa dan filter metadata.
+
+### 12.1 Ringkasan
+
+| Item | Nilai |
+|---|---|
+| Dataset sumber | `data/processed/movies_final.parquet` (388.241) |
+| Dataset pemodelan | `results/final_dataset/movies_modeling.parquet` (386.886) |
+| Film dibuang filter metadata | 1.355 |
+| Tanpa token inti | 1.053 |
+| Token metadata kurang dari dua | 302 |
+| `semantic_text` tidak kosong | 386.886 |
+| Dimensi embedding | 768 |
+| Jumlah embedding | 386.886 |
+| Waktu encoding | 1.227,82 detik (± 20,5 menit) |
+| Peak VRAM | 640,2 MiB |
+| Device | `cuda:0` |
+| Batch size | 32 |
+
+### 12.2 Audit Token
+
+| Statistik | Nilai |
+|---|---:|
+| Teks diukur | 386.886 |
+| Median | 62 |
+| Persentil 90 | 140 |
+| Persentil 95 | 168 |
+| Persentil 99 | 214 |
+| Maksimum | 370 |
+| Teks > 250 token | 356 |
+| Teks > 512 token | 0 |
+| `max_seq_length` | 512 |
+
+Tidak ada teks yang terpotong. Baseline memiliki 16 teks di atas 512 token.
+
+### 12.3 Verifikasi Artifact
+
+| Pemeriksaan | Hasil |
+|---|---|
+| Shape embedding | `(386886, 768)` |
+| Dtype embedding | `float32` |
+| Shape `movie_ids` | `(386886,)` |
+| ID unik | 386.886 |
+| Urutan ID sama dengan dataset | Ya |
+| `semantic_text` sama dengan dataset | Ya |
+| Norm sampel | 1,0 |
+| Nilai finite sampel | Ya |
+| `n_texts` config | 386.886 |
+
+### 12.4 Tabel Top-K
+
+| Pemeriksaan | Hasil |
+|---|---:|
+| Baris | 3.868.860 |
+| Film query | 386.886 |
+| Baris per film | 10 |
+| Rank lengkap | 1 sampai 10 |
+| Self recommendation | 0 |
+| Similarity minimum | 0,281988 |
+| Similarity maksimum | 1,000001 |
+| Pasangan di atas 0,9999 | 11.524 |
+
+Delapan query sampel dihitung ulang dari embedding. Himpunan top-10-nya sama
+dengan CSV, dengan selisih similarity maksimum 1,02e-6 karena pembulatan
+`float32` dan format CSV enam desimal.
+
+### 12.5 Audit Teks Kembar
+
+| Metrik | Nilai |
+|---|---:|
+| Film berbagi `semantic_text` | 2.872 (0,742 persen) |
+| Grup `semantic_text` kembar | 877 |
+| Grup `semantic_text` terbesar | 112 |
+| Baris overview dalam grup kembar | 4.082 |
+| Grup overview kembar | 1.276 |
+| Grup overview terbesar | 113 |
+| Grup dengan judul sama semua | 461 (1.168 film) |
+| Grup dengan judul berbeda | 815 (2.914 film) |
+| Baris top-K terdampak | 73.702 (1,91 persen) |
+| Film query terdampak | 17.590 |
+| Pasangan similarity di atas 0,9999 | 11.524 |
+| Pasangan dengan teks identik | 11.077 |
+
+### 12.6 Output Aktif
+
+| File | Isi |
+|---|---|
+| `results/semantic/embeddings.npy` | Matriks 386.886 x 768 |
+| `results/semantic/movie_ids.npy` | ID sejajar embedding |
+| `results/semantic/semantic_text.parquet` | Teks yang di-encode |
+| `results/semantic/token_lengths.parquet` | Panjang token per film |
+| `results/semantic/config.json` | Konfigurasi encoding |
+| `results/recommendations/semantic_all_top10.csv` | Top-K dengan metadata |
+| `results/recommendations/semantic_all_top10_raw.csv` | Top-K tanpa metadata |
+| `results/recommendations/semantic_all_top10.parquet` | Top-K format parquet |
+| `results/semantic_duplicate_*.csv` | Empat artifact audit duplicate |
+
+### 12.7 Perbedaan dengan Baseline
+
+| Item | Baseline 396.254 | Aktif 386.886 |
+|---|---:|---:|
+| Film | 396.254 | 386.886 |
+| Token maksimum | 782 | 370 |
+| Teks di atas 512 | 16 | 0 |
+| Teks di atas 250 | 520 | 356 |
+| Batch size | 8 | 32 |
+| Waktu encoding | 1.671,52 detik | 1.227,82 detik |
+| Peak VRAM | 393,8 MiB | 640,2 MiB |
+
+### 12.8 Unit Test
+
+Perintah:
+
+```powershell
+uv run pytest -q
+```
+
+Hasil: **32 passed**.
+
+## 13. Rencana Berikutnya
 
 Belum dieksekusi:
 
-1. Phase 4 — metadata feature dan CountVectorizer.
-2. Phase 5 — cosine similarity dua pipeline dan late fusion `alpha`.
-3. Phase 6 — recommendation engine Top-K.
-4. Phase 7 — ground truth, Precision@K, Recall@K, MAP@K.
-5. Phase 8 — eksperimen tujuh nilai `alpha`.
+1. Phase 4 - metadata feature dan CountVectorizer.
+2. Phase 5 - cosine similarity dua pipeline dan late fusion `alpha`.
+3. Phase 6 - recommendation engine Top-K.
+4. Phase 7 - ground truth, Precision@K, Recall@K, MAP@K.
+5. Phase 8 - eksperimen tujuh nilai `alpha`.
 
-Phase 3 dianggap selesai setelah dokumentasi ini dan script reproduksi
-tersedia.
+Phase 3 dianggap selesai setelah dokumentasi ini, script reproduksi, dan
+artifact run aktif 386.886 tersedia.

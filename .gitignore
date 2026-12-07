@@ -1,58 +1,92 @@
-# Python-generated files
+# =========================================================
+# Python
+# =========================================================
 __pycache__/
 *.py[oc]
+*.py[cod]
 build/
 dist/
 wheels/
-*.egg-info
+*.egg-info/
+.pytest_cache/
 
-# Virtual environments
-.venv
-
-# Python
-__pycache__/
-*.py[cod]
-
+# =========================================================
 # Virtual environment
+# =========================================================
 .venv/
 
+# =========================================================
 # Jupyter
+# =========================================================
 .ipynb_checkpoints/
 
-# Environment variables
+# =========================================================
+# Environment variables dan file rahasia
+# =========================================================
 .env
 
-# Raw dataset
-data/raw/*
-
-# Generated artifacts
-artifacts/semantic/*.npy
-artifacts/semantic/*.npz
-
-# OS
+# =========================================================
+# Sistem operasi
+# =========================================================
 .DS_Store
 Thumbs.db
 
-# Processed data
+# =========================================================
+# Data
+# =========================================================
+# Dataset mentah dan hasil preprocessing. Ukurannya besar dan bisa
+# dibangun ulang lewat scripts/01_preprocess.py.
+data/raw/*
 data/processed/
 
-.pytest_cache/
-artifacts/semantic/*.parquet
-artifacts/semantic_baseline/*.parquet
-
-# Large semantic artifacts
+# =========================================================
+# Artifact biner
+# =========================================================
+# Embedding, matriks, dan vectorizer. Ini hasil komputasi yang bisa
+# dibangun ulang, dan ukurannya mencapai beberapa GB. Yang tetap
+# disimpan adalah config.json sebagai catatan konfigurasi.
 artifacts/semantic/*.npy
 artifacts/semantic/*.npz
+artifacts/semantic/*.parquet
 artifacts/semantic_baseline/*.npy
 artifacts/semantic_baseline/*.npz
+artifacts/semantic_baseline/*.parquet
 artifacts/metadata/*.npy
-artifacts/metadata/*.parquet
 artifacts/metadata/*.npz
-
-results/recommendations/semantic_all_top10*.csv
-results/recommendations/semantic_all_top10*.parquet
-
+artifacts/metadata/*.parquet
 artifacts/**/*.npy
 artifacts/**/*.npz
 artifacts/**/*.parquet
 artifacts/**/*.joblib
+
+# =========================================================
+# Hasil pipeline terbaru
+# =========================================================
+results/semantic/*.npy
+results/semantic/*.parquet
+results/metadata/*.npz
+results/metadata/*.parquet
+results/metadata/*.joblib
+results/archive/
+
+# Dataset pemodelan 386.886 film, sekitar 179 MB. Bisa dibangun ulang,
+# sehingga yang disimpan hanya config dan daftar pengecualian.
+results/final_dataset/*.parquet
+
+# =========================================================
+# Tabel rekomendasi dan fusion
+# =========================================================
+# Tabel top-K seluruh film berukuran puluhan sampai ratusan MB.
+# File ringkasan dan contoh tetap disimpan, yang diabaikan hanya
+# tabel penuh.
+results/recommendations/semantic_all_top10*.csv
+results/recommendations/semantic_all_top10*.parquet
+results/recommendations/metadata_all_top10*.csv
+results/recommendations/metadata_all_top10*.parquet
+
+# Tujuh hasil fusion, total 671 MB. Bisa dibangun ulang lewat
+# notebook 05.
+results/fusion/*.csv
+
+# Keluaran evaluasi berupa CSV besar
+results/evaluations/*.csv
