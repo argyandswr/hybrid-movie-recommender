@@ -1,14 +1,16 @@
-# Experiment Log - Phase 3
+# Experiment Log - Hybrid Recommendation Pipeline
 
-Dokumen ini mencatat eksekusi teknis pipeline fitur teks semantik. Isinya
-meliputi lingkungan, konfigurasi, hasil, verifikasi, dan temuan awal. Dokumen
-ini **bukan** laporan hasil evaluasi rekomendasi formal.
+Dokumen ini mencatat eksekusi teknis pipeline fitur hingga late fusion. Bagian
+1-11 mendokumentasikan run baseline semantik sebagai arsip. Bagian 12 mencatat
+run aktif dengan MPNet, Bagian 13 mencatat pipeline metadata, dan Bagian 14
+mencatat late fusion. Dokumen ini **bukan** laporan evaluasi rekomendasi formal.
 
 > **Status dokumen:** Bagian 1-11 mendokumentasikan run baseline 396.254 film
-> pada 12 November 2026 dan disimpan sebagai arsip. Run aktif Phase 3 memakai
-> dataset pemodelan 386.886 film; ringkasannya ada di Bagian 12. Path artifact
-> pada bagian 1-11 mengikuti lokasi saat run; di repository sekarang baseline
-> disimpan di `artifacts/archive/semantic_baseline/`.
+> pada 12 November 2026 dan disimpan sebagai arsip. Run aktif memakai dataset
+> pemodelan 386.886 film dengan model MPNet; ringkasannya ada di Bagian 12.
+> Phase 4 dan 5, yaitu matriks metadata dan late fusion, didokumentasikan di
+> Bagian 13 dan 14. Path artifact pada bagian 1-11 mengikuti lokasi saat run; di
+> repository sekarang baseline disimpan di `artifacts/archive/semantic_baseline/`.
 
 Tanggal pencatatan baseline: 12 November 2026.
 
@@ -305,11 +307,12 @@ Cakupan:
 
 ## 12. Run Aktif - Dataset Pemodelan 386.886
 
-**Tanggal pencatatan:** 22 November 2026.
+**Tanggal pencatatan:** 27 November 2026.
 
-Run ini menggantikan baseline sebagai acuan Phase 3. Populasi berubah dari
-396.254 film baseline menjadi 386.886 film dataset pemodelan setelah filter
-bahasa dan filter metadata.
+Run ini menggantikan baseline sebagai acuan pipeline semantik. Populasi berubah
+dari 396.254 film baseline menjadi 386.886 film dataset pemodelan setelah filter
+bahasa dan filter metadata. Model juga diganti dari DistilBERT ke MPNet, sehingga
+semua embedding dihitung ulang.
 
 ### 12.1 Ringkasan
 
@@ -321,10 +324,11 @@ bahasa dan filter metadata.
 | Tanpa token inti | 1.053 |
 | Token metadata kurang dari dua | 302 |
 | `semantic_text` tidak kosong | 386.886 |
+| Model | `sentence-transformers/all-mpnet-base-v2` |
 | Dimensi embedding | 768 |
 | Jumlah embedding | 386.886 |
-| Waktu encoding | 1.227,82 detik (± 20,5 menit) |
-| Peak VRAM | 640,2 MiB |
+| Waktu encoding | 2.600,59 detik (43,3 menit) |
+| Peak VRAM | 1.288,2 MiB |
 | Device | `cuda:0` |
 | Batch size | 32 |
 
@@ -339,10 +343,11 @@ bahasa dan filter metadata.
 | Persentil 99 | 214 |
 | Maksimum | 370 |
 | Teks > 250 token | 356 |
-| Teks > 512 token | 0 |
-| `max_seq_length` | 512 |
+| Teks > `max_seq_length` | 0 |
+| `max_seq_length` | 384 |
 
-Tidak ada teks yang terpotong. Baseline memiliki 16 teks di atas 512 token.
+Tidak ada teks yang terpotong. Baseline DistilBERT memiliki 16 teks di atas 512
+token.
 
 ### 12.3 Verifikasi Artifact
 
@@ -411,12 +416,14 @@ dengan CSV, dengan selisih similarity maksimum 1,02e-6 karena pembulatan
 | Item | Baseline 396.254 | Aktif 386.886 |
 |---|---:|---:|
 | Film | 396.254 | 386.886 |
+| Model | DistilBERT | MPNet |
+| Batas model | 512 | 384 |
 | Token maksimum | 782 | 370 |
-| Teks di atas 512 | 16 | 0 |
+| Teks di atas batas model | 16 | 0 |
 | Teks di atas 250 | 520 | 356 |
 | Batch size | 8 | 32 |
-| Waktu encoding | 1.671,52 detik | 1.227,82 detik |
-| Peak VRAM | 393,8 MiB | 640,2 MiB |
+| Waktu encoding | 1.671,52 detik | 2.600,59 detik |
+| Peak VRAM | 393,8 MiB | 1.288,2 MiB |
 
 ### 12.8 Unit Test
 
@@ -428,15 +435,167 @@ uv run pytest -q
 
 Hasil: **32 passed**.
 
-## 13. Rencana Berikutnya
+## 13. Phase 4 - Fitur Metadata
+
+**Tanggal pencatatan:** 26 November 2026.
+
+### 13.1 Ringkasan
+
+| Item | Nilai |
+|---|---|
+| Input | `results/final_dataset/movies_modeling.parquet` |
+| Baris | 386.886 |
+| Kolom sumber | 7 dengan penanda peran |
+| Vectorizer | CountVectorizer biner |
+| Ukuran kosakata | 709.132 |
+| Nilai bukan nol | 3.598.847 |
+| `CAST_LIMIT` | 3 |
+
+### 13.2 Konfigurasi
+
+| Parameter | Nilai |
+|---|---|
+| `binary` | `True` |
+| `lowercase` | `False` |
+| `token_pattern` | `(?u)\b\w+\b` |
+| `min_df` | 1 |
+| `max_df` | 1.0 |
+| `ngram_range` | (1, 1) |
+| `dtype` | `float32` |
+
+### 13.3 Kepadatan dan Distribusi
+
+| Metrik | Nilai |
+|---|---:|
+| Baris tanpa token | 0 |
+| Token minimum per baris | 2 |
+| Median token per baris | 9 |
+| Token maksimum per baris | 575 |
+| Kepadatan matriks | 0,0013 persen |
+
+Kepadatan dihitung dari 3.598.847 nilai bukan nol dibagi
+386.886 x 709.132 sel, yaitu sekitar 274 miliar sel. Karena itu matriks disimpan
+dalam format sparse CSR. Menyimpannya padat akan memakan lebih dari 1 TB.
+
+### 13.4 Komposisi Kosakata
+
+| Peran | Token unik | Porsi kosakata |
+|---|---:|---:|
+| `cast` | 320.966 | 45,26 persen |
+| `writer` | 235.380 | 33,19 persen |
+| `director` | 152.507 | 21,51 persen |
+| `country` | 240 | 0,03 persen |
+| `genre` | 19 | 0,00 persen |
+| `decade` | 16 | 0,00 persen |
+| `runtime` | 4 | 0,00 persen |
+
+Kosakata didominasi nama orang, karena nama adalah himpunan terbuka. Genre hanya
+19 token karena merupakan himpunan tertutup.
+
+### 13.5 Tabel Top-K Metadata
+
+| Pemeriksaan | Hasil |
+|---|---:|
+| Baris | 3.868.860 |
+| Film query | 386.886 |
+| Rank lengkap | 1 sampai 10 |
+| Self recommendation | 0 |
+
+### 13.6 Dokumentasi Pendukung
+
+Delapan tabel CSV di `results/metadata/documentation/` mencatat contoh teks
+metadata, contoh token, contoh terbesar, ringkasan panjang, cakupan peran,
+kosakata per peran, contoh duplikat, dan hitungan per tahap pipeline.
+
+## 14. Phase 5 - Late Fusion
+
+**Tanggal pencatatan:** 28 November 2026.
+
+### 14.1 Ringkasan
+
+| Item | Nilai |
+|---|---|
+| Metode | Fusion eksak per blok |
+| Normalisasi | Min-max per query |
+| Pengecualian diri | `NaN` sebelum normalisasi, `-inf` setelahnya |
+| Rumus | `alpha * semantic_norm + (1 - alpha) * metadata_norm` |
+| `BLOCK_SIZE` | 128 |
+| Device | `cuda` |
+| Nilai `alpha` | 7 |
+| Baris per `alpha` | 3.868.860 |
+| Waktu eksekusi | 4.158,24 detik (69,3 menit) |
+| Peak VRAM | 2.847,3 MiB |
+
+### 14.2 Kenapa Fusion Eksak
+
+Skor penuh 386.886 x 386.886 tidak muat di memori, sehingga dihitung per blok
+query. Untuk setiap blok, skor semantik dan metadata dihitung terhadap seluruh
+386.886 kandidat.
+
+Alternatifnya, union top-K, hanya mempertimbangkan film yang sudah masuk sepuluh
+teratas di salah satu jalur. Pada data ini irisan top-10 kedua jalur memiliki
+median nol, sehingga union akan membuang banyak kandidat yang layak.
+
+### 14.3 Verifikasi
+
+| Pemeriksaan | Hasil |
+|---|---|
+| Baris setiap `alpha` | 3.868.860 |
+| Film query setiap `alpha` | 386.886 |
+| Rank lengkap 1 sampai 10 | Ya |
+| Self recommendation | 0 |
+| Skor maksimum | 1,0 di semua `alpha` |
+| `alpha = 1.0` sama dengan top-K semantik | Ya |
+| `alpha = 0.0` sama dengan top-K metadata | Sama secara himpunan |
+
+Skor minimum bergerak dari 0,0000 pada `alpha = 0.0` menjadi 0,4859 pada
+`alpha = 1.0`. Ini menunjukkan kedua ruang skor tidak komensurabel, dan menjadi
+dasar analisis RQ4.
+
+### 14.4 Catatan Nilai Seri
+
+Perbandingan `alpha = 0.0` dengan tabel top-K metadata memberi hasil `False`
+untuk urutan pada semua query yang diuji, tetapi himpunannya hampir selalu sama.
+Penyebabnya nilai seri di batas rank 10.
+
+Pada query 155, enam film memiliki skor metadata identik yang bersaing untuk tiga
+slot terakhir. Tiga terpilih, tiga tidak, dan pemilihannya ditentukan oleh cara
+`torch.topk` memecah seri. Untuk perbandingan himpunan ini bukan masalah, tetapi
+untuk analisis posisi peringkat nilai seri harus diperhitungkan.
+
+### 14.5 Waktu Eksekusi
+
+Waktu 69 menit lebih lama dari perkiraan awal. Penyebabnya bukan komputasi,
+melainkan sinkronisasi GPU ke CPU. Setiap blok memanggil `top_index.cpu()` tujuh
+kali, sekali per nilai `alpha`, dan setiap panggilan memaksa GPU menunggu CPU
+membangun DataFrame lalu menulis CSV.
+
+### 14.6 Output
+
+| File | Isi |
+|---|---|
+| `results/fusion/fused_top10_alpha_000.csv` | `alpha` 0.0, metadata murni |
+| `results/fusion/fused_top10_alpha_020.csv` | `alpha` 0.2 |
+| `results/fusion/fused_top10_alpha_040.csv` | `alpha` 0.4 |
+| `results/fusion/fused_top10_alpha_050.csv` | `alpha` 0.5 |
+| `results/fusion/fused_top10_alpha_060.csv` | `alpha` 0.6 |
+| `results/fusion/fused_top10_alpha_080.csv` | `alpha` 0.8 |
+| `results/fusion/fused_top10_alpha_100.csv` | `alpha` 1.0, semantik murni |
+| `results/fusion/fusion_config.json` | Konfigurasi dan waktu eksekusi |
+
+Total tujuh file sekitar 671 MB. Ketujuh CSV tidak masuk Git karena dapat
+dibangun ulang, sedangkan `fusion_config.json` disimpan.
+
+## 15. Rencana Berikutnya
 
 Belum dieksekusi:
 
-1. Phase 4 - metadata feature dan CountVectorizer.
-2. Phase 5 - cosine similarity dua pipeline dan late fusion `alpha`.
-3. Phase 6 - recommendation engine Top-K.
-4. Phase 7 - ground truth, Precision@K, Recall@K, MAP@K.
-5. Phase 8 - eksperimen tujuh nilai `alpha`.
+1. Analisis distribusi skor dan titik netral efektif `alpha` (RQ4).
+2. Metrik beyond-accuracy: coverage, Gini, diversity, novelty.
+3. Ground truth item-to-item dan pengukuran irisan dengan dataset eksternal.
+4. Metrik Precision@K, Recall@K, MAP@K, NDCG@K.
+5. Pemilihan `alpha` terbaik berdasarkan metrik dan uji signifikansi.
+6. Recommendation engine untuk query film tunggal.
 
-Phase 3 dianggap selesai setelah dokumentasi ini, script reproduksi, dan
-artifact run aktif 386.886 tersedia.
+Tahap fitur dan fusion dianggap selesai. Tahap berikutnya adalah evaluasi, yang
+membutuhkan ground truth dan belum dimulai.
