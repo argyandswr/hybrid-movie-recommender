@@ -1,0 +1,66 @@
+{
+  "stage": "relq_qeval_baseline_topn",
+  "data_cutoff": "2023-10-12",
+  "min_film_ratings": 10,
+  "positive_rating_threshold": 4.0,
+  "user_top_n": 20,
+  "min_shared_users_grid": [
+    1,
+    3,
+    5
+  ],
+  "top_k": 10,
+  "tie_breaking": "stable, mengikuti urutan movieId di ratings.csv (diketahui bias, diperbaiki di 07b)",
+  "rating_retention_pct": 23.44,
+  "candidate_pool": 31326,
+  "hasil": [
+    {
+      "min_shared_users": 1,
+      "Q_eval": 17411,
+      "persen_pool": 55.58,
+      "query_ge5": 17393,
+      "pct_ge5_dari_Qeval": 99.9,
+      "query_ge10": 17219,
+      "pct_ge10_dari_Qeval": 98.9,
+      "median_semua_pool": 19.0,
+      "median_Qeval": 75.0,
+      "p90_Qeval": 1115.0,
+      "maks": 9973,
+      "pasangan_unik": 3271352,
+      "median_rating_Qeval": 221.0,
+      "median_rating_gugur": 19.0
+    },
+    {
+      "min_shared_users": 3,
+      "Q_eval": 8430,
+      "persen_pool": 26.91,
+      "query_ge5": 6585,
+      "pct_ge5_dari_Qeval": 78.1,
+      "query_ge10": 5852,
+      "pct_ge10_dari_Qeval": 69.4,
+      "median_semua_pool": 0.0,
+      "median_Qeval": 41.5,
+      "p90_Qeval": 740.1000000000004,
+      "maks": 5595,
+      "pasangan_unik": 998527,
+      "median_rating_Qeval": 1056.5,
+      "median_rating_gugur": 28.0
+    },
+    {
+      "min_shared_users": 5,
+      "Q_eval": 6138,
+      "persen_pool": 19.59,
+      "query_ge5": 4955,
+      "pct_ge5_dari_Qeval": 80.7,
+      "query_ge10": 4420,
+      "pct_ge10_dari_Qeval": 72.0,
+      "median_semua_pool": 0.0,
+      "median_Qeval": 45.0,
+      "p90_Qeval": 629.3000000000002,
+      "maks": 4453,
+      "pasangan_unik": 643918,
+      "median_rating_Qeval": 1788.0,
+      "median_rating_gugur": 32.0
+    }
+  ]
+}

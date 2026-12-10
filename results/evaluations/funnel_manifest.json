@@ -1,0 +1,29 @@
+{
+  "stage": "movielens_funnel",
+  "movielens": {
+    "source": "https://files.grouplens.org/datasets/movielens/ml-32m.zip",
+    "cutoff_utc": "2023-10-12",
+    "md5_verified": {
+      "links.csv": "8f033867bcb4e6be8792b21468b4fa6e",
+      "movies.csv": "0df90835c19151f9d819d0822e190797",
+      "ratings.csv": "cf12b74f9ad4b94a011f079e26d4270a",
+      "tags.csv": "963bf4fa4de6b8901868fddd3eb54567"
+    }
+  },
+  "counts": {
+    "catalog": 386886,
+    "links_tmdb_valid": 87461,
+    "irisan_tmdb": 85096,
+    "movielens_intersection_imdb": 85889,
+    "pool_min10": 31342
+  },
+  "versi_paket": {
+    "pandas": "3.1.1",
+    "numpy": "2.4.6",
+    "pyarrow": "26.0.1",
+    "scipy": "1.17.1",
+    "statsmodels": null,
+    "ir-measures": null,
+    "scikit-posthocs": null
+  }
+}
