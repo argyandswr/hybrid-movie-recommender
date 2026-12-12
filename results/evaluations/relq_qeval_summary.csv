@@ -1,0 +1,4 @@
+min_shared_users,Q_eval,persen_pool,query_ge5,pct_ge5_dari_Qeval,query_ge10,pct_ge10_dari_Qeval,median_semua_pool,median_Qeval,p90_Qeval,maks,pasangan_unik,median_rating_Qeval,median_rating_gugur
+1,17411,55.58,17393,99.9,17219,98.9,19.0,75.0,1115.0,9973,3271352,221.0,19.0
+3,8430,26.91,6585,78.1,5852,69.4,0.0,41.5,740.1000000000004,5595,998527,1056.5,28.0
+5,6138,19.59,4955,80.7,4420,72.0,0.0,45.0,629.3000000000002,4453,643918,1788.0,32.0

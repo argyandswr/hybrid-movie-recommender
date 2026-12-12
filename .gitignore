@@ -88,5 +88,14 @@ results/recommendations/metadata_all_top10*.parquet
 # notebook 05.
 results/fusion/*.csv
 
-# Keluaran evaluasi berupa CSV besar
-results/evaluations/*.csv
+# =========================================================
+# Keluaran evaluasi
+# =========================================================
+# Matriks co-occurrence. Versi penuh berukuran sekitar 178 MB dan
+# seluruhnya bisa dibangun ulang dari ratings.csv dalam hitungan detik.
+# Yang disimpan adalah tabel ringkasan, manifest, dan daftar pool.
+results/evaluations/*.npz
+
+# Sampel lintas alpha dari notebook 05, sekitar 547 KB. Bisa dibangun
+# ulang, dan bukan hasil evaluasi.
+results/evaluations/fusion_all_alphas_sample.csv

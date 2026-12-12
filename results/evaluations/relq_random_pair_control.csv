@@ -1,0 +1,4 @@
+pembanding,median_jaccard,rata_rata,persen_tanpa_genre_sama
+tetangga top-1,0.5,0.469,14.8
+tetangga rank-20,0.333,0.339,25.6
+film acak,0.0,0.165,53.9

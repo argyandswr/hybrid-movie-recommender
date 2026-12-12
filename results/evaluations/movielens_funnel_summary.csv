@@ -1,0 +1,9 @@
+funnel_stages,film,persen_katalog,persen_tahap_sebelum
+0. Katalog penuh,386886,100.0,
+1. links_table.csv punya tmdbId,87461,22.61,22.61
+2. Irisan tmdbId dengan catalog,85096,22.0,97.3
+3. Tambah rilis <= 2023-10-12,85041,21.98,99.94
+4. Tambah minimal 1 rating MovieLens,81977,21.19,96.4
+4. Tambah minimal 5 rating MovieLens,43010,11.12,52.47
+4. Tambah minimal 10 rating MovieLens,31342,8.1,72.87
+4. Tambah minimal 25 rating MovieLens,20875,5.4,66.6
