@@ -1,0 +1,29 @@
+{
+  "stage": "inpool_ranking",
+  "alphas": [
+    0.0,
+    0.2,
+    0.4,
+    0.5,
+    0.6,
+    0.8,
+    1.0
+  ],
+  "top_k": 10,
+  "block_size": 128,
+  "candidate_pool": 31326,
+  "evaluable_queries": 27244,
+  "relq_source": "cosine, min_shared_users=3, max_neighbors=20",
+  "normalization": "minmax di dalam pool",
+  "exclude_self": "nan sebelum normalisasi, -inf sesudahnya",
+  "rows_per_alpha": 272440,
+  "output": {
+    "0.0": "fused_inpool_top10_alpha_000.csv",
+    "0.2": "fused_inpool_top10_alpha_020.csv",
+    "0.4": "fused_inpool_top10_alpha_040.csv",
+    "0.5": "fused_inpool_top10_alpha_050.csv",
+    "0.6": "fused_inpool_top10_alpha_060.csv",
+    "0.8": "fused_inpool_top10_alpha_080.csv",
+    "1.0": "fused_inpool_top10_alpha_100.csv"
+  }
+}

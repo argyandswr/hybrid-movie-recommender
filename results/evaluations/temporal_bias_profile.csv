@@ -1,0 +1,10 @@
+skenario,median_selisih_tahun,mean_selisih_tahun,persen_dalam_5_tahun,persen_dalam_10_tahun
+Rel_q (kunci jawaban),4.0,7.3,57.8,78.8
+film acak,15.5,20.7,3.3,25.1
+alpha 0.0,3.0,3.9,84.7,97.2
+alpha 0.2,3.0,4.0,83.6,96.7
+alpha 0.4,3.5,4.5,79.2,94.6
+alpha 0.5,3.5,5.3,73.5,91.6
+alpha 0.6,4.0,6.7,63.6,85.7
+alpha 0.8,7.5,11.6,32.8,64.0
+alpha 1.0,12.5,16.5,11.0,39.3

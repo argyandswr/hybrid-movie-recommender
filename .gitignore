@@ -99,3 +99,5 @@ results/evaluations/*.npz
 # Sampel lintas alpha dari notebook 05, sekitar 547 KB. Bisa dibangun
 # ulang, dan bukan hasil evaluasi.
 results/evaluations/fusion_all_alphas_sample.csv
+# Hasil perankingan in-pool, bisa dibangun ulang dari notebook 08
+results/inpool/*.csv

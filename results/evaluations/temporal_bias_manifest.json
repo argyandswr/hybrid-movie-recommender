@@ -1,0 +1,70 @@
+{
+  "stage": "temporal_bias_diagnostic",
+  "query": 27244,
+  "metric": "median selisih tahun rilis per query, lalu median antar query",
+  "hasil": [
+    {
+      "skenario": "Rel_q (kunci jawaban)",
+      "median_selisih_tahun": 4.0,
+      "mean_selisih_tahun": 7.3,
+      "persen_dalam_5_tahun": 57.8,
+      "persen_dalam_10_tahun": 78.8
+    },
+    {
+      "skenario": "film acak",
+      "median_selisih_tahun": 15.5,
+      "mean_selisih_tahun": 20.7,
+      "persen_dalam_5_tahun": 3.3,
+      "persen_dalam_10_tahun": 25.1
+    },
+    {
+      "skenario": "alpha 0.0",
+      "median_selisih_tahun": 3.0,
+      "mean_selisih_tahun": 3.9,
+      "persen_dalam_5_tahun": 84.7,
+      "persen_dalam_10_tahun": 97.2
+    },
+    {
+      "skenario": "alpha 0.2",
+      "median_selisih_tahun": 3.0,
+      "mean_selisih_tahun": 4.0,
+      "persen_dalam_5_tahun": 83.6,
+      "persen_dalam_10_tahun": 96.7
+    },
+    {
+      "skenario": "alpha 0.4",
+      "median_selisih_tahun": 3.5,
+      "mean_selisih_tahun": 4.5,
+      "persen_dalam_5_tahun": 79.2,
+      "persen_dalam_10_tahun": 94.6
+    },
+    {
+      "skenario": "alpha 0.5",
+      "median_selisih_tahun": 3.5,
+      "mean_selisih_tahun": 5.3,
+      "persen_dalam_5_tahun": 73.5,
+      "persen_dalam_10_tahun": 91.6
+    },
+    {
+      "skenario": "alpha 0.6",
+      "median_selisih_tahun": 4.0,
+      "mean_selisih_tahun": 6.7,
+      "persen_dalam_5_tahun": 63.6,
+      "persen_dalam_10_tahun": 85.7
+    },
+    {
+      "skenario": "alpha 0.8",
+      "median_selisih_tahun": 7.5,
+      "mean_selisih_tahun": 11.6,
+      "persen_dalam_5_tahun": 32.8,
+      "persen_dalam_10_tahun": 64.0
+    },
+    {
+      "skenario": "alpha 1.0",
+      "median_selisih_tahun": 12.5,
+      "mean_selisih_tahun": 16.5,
+      "persen_dalam_5_tahun": 11.0,
+      "persen_dalam_10_tahun": 39.3
+    }
+  ]
+}
