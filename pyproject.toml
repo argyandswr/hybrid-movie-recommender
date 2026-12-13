@@ -10,6 +10,7 @@ description = "Hybrid Content-Based Movie Recommendation"
 readme = "README.md"
 requires-python = ">=3.11.0"
 dependencies = [
+    "ir-measures>=0.4.3",
     "langdetect>=1.0.9",
     "matplotlib>=3.11.2",
     "numpy>=2.4.6",
@@ -17,8 +18,10 @@ dependencies = [
     "pandas>=3.1.1",
     "pyarrow>=26.0.1",
     "scikit-learn>=1.9.1",
+    "scikit-posthocs>=0.19.0",
     "seaborn>=0.13.2",
     "sentence-transformers>=6.2.0",
+    "statsmodels>=0.15.0",
     "torch==2.15.0",
 ]
 
