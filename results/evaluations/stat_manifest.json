@@ -1,0 +1,85 @@
+{
+  "stage": "statistical_tests",
+  "query": 27244,
+  "friedman_statistic": 18931.97032278211,
+  "friedman_p": 0.0,
+  "critical_difference": 0.0546,
+  "q_alpha": 2.949,
+  "k": 7,
+  "pasangan_setara": [
+    {
+      "pasangan": "a=0.0 vs a=0.6",
+      "p_nemenyi": 1.0
+    },
+    {
+      "pasangan": "a=0.2 vs a=0.5",
+      "p_nemenyi": 0.925
+    }
+  ],
+  "wilcoxon": [
+    {
+      "pasangan": "a=0.4 vs a=0.2",
+      "selisih_rata2": 0.0019,
+      "persen_seri": 59.8,
+      "menang_persen_tidak_seri": 52.2,
+      "rank_biserial": 0.059,
+      "p_wilcoxon": "7.51e-08"
+    },
+    {
+      "pasangan": "a=0.4 vs a=0.0",
+      "selisih_rata2": 0.0113,
+      "persen_seri": 54.5,
+      "menang_persen_tidak_seri": 59.2,
+      "rank_biserial": 0.244,
+      "p_wilcoxon": "1.38e-122"
+    },
+    {
+      "pasangan": "a=0.4 vs a=0.5",
+      "selisih_rata2": 0.0052,
+      "persen_seri": 64.2,
+      "menang_persen_tidak_seri": 59.1,
+      "rank_biserial": 0.245,
+      "p_wilcoxon": "3.76e-97"
+    },
+    {
+      "pasangan": "a=0.4 vs a=0.6",
+      "selisih_rata2": 0.0163,
+      "persen_seri": 57.0,
+      "menang_persen_tidak_seri": 64.8,
+      "rank_biserial": 0.404,
+      "p_wilcoxon": "<1e-300"
+    },
+    {
+      "pasangan": "a=0.4 vs a=1.0",
+      "selisih_rata2": 0.0827,
+      "persen_seri": 49.7,
+      "menang_persen_tidak_seri": 85.5,
+      "rank_biserial": 0.825,
+      "p_wilcoxon": "<1e-300"
+    },
+    {
+      "pasangan": "a=0.0 vs a=0.6",
+      "selisih_rata2": 0.0049,
+      "persen_seri": 50.1,
+      "menang_persen_tidak_seri": 51.9,
+      "rank_biserial": 0.064,
+      "p_wilcoxon": "8.78e-11"
+    },
+    {
+      "pasangan": "a=0.0 vs a=1.0",
+      "selisih_rata2": 0.0714,
+      "persen_seri": 50.5,
+      "menang_persen_tidak_seri": 77.9,
+      "rank_biserial": 0.683,
+      "p_wilcoxon": "<1e-300"
+    },
+    {
+      "pasangan": "a=0.0 vs a=0.2",
+      "selisih_rata2": -0.0094,
+      "persen_seri": 63.7,
+      "menang_persen_tidak_seri": 34.7,
+      "rank_biserial": -0.395,
+      "p_wilcoxon": "1.13e-253"
+    }
+  ]
+}
