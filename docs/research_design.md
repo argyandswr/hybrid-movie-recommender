@@ -1,13 +1,15 @@
 # Research Design - Hybrid Recommendation Pipeline
 
 Dokumen ini menjelaskan desain penelitian dan keputusan teknis yang
-diimplementasikan pada **Phase 1-5**. Isinya meliputi pipeline fitur teks
+diimplementasikan pada **Phase 1-10**. Isinya meliputi pipeline fitur teks
 semantik berbasis SBERT, pipeline fitur metadata berbasis CountVectorizer, late
-fusion dengan tujuh nilai `alpha`, dan verifikasi hasilnya untuk dataset
-pemodelan 386.886 film.
+fusion dengan tujuh nilai `alpha`, pembentukan candidate pool dari MovieLens-32M,
+konstruksi ground truth `Rel_q`, perankingan in-pool, evaluasi dengan empat
+metrik, uji statistik, stratifikasi era, dan sensitivitas `MAX_NEIGHBORS`, untuk
+dataset pemodelan 386.886 film.
 
-Recommendation engine dan evaluasi formal dengan ground truth belum
-diimplementasikan pada tahap ini.
+Recommendation engine belum diimplementasikan. Seluruh logika fusion dan
+perankingan masih berada di dalam notebook.
 
 ## 1. Judul dan Tujuan Penelitian
 
@@ -57,15 +59,23 @@ Sudah dikerjakan:
 - tabel top-K jalur metadata,
 - late fusion eksak untuk tujuh nilai `alpha`,
 - verifikasi bentuk, konsistensi batas, dan pengecualian diri,
+- funnel MovieLens dan pembentukan candidate pool 31.326 film,
+- konstruksi ground truth `Rel_q` dan pengukuran `|Q_eval|`,
+- random-pair control berbasis genre,
+- perankingan ulang in-pool untuk tujuh nilai `alpha`,
+- evaluasi dengan `P@10`, `R@10`, `nDCG@10`, dan `AP@10`,
+- uji Friedman, Nemenyi, dan Wilcoxon dengan effect size,
+- stratifikasi era dan uji signifikansinya,
+- sensitivitas `MAX_NEIGHBORS` pada 20 dan 50,
 - dokumentasi teknis.
 
 Belum dikerjakan:
 
 - recommendation engine untuk query film tunggal,
-- ground truth dan metrik evaluasi,
-- pemilihan `alpha` terbaik berdasarkan metrik,
-- analisis beyond-accuracy,
-- eksperimen tujuh nilai `alpha` secara formal.
+- analisis distribusi skor dan titik netral efektif `alpha` (RQ4),
+- metrik beyond-accuracy selain catalog coverage,
+- sensitivitas jendela waktu `Rel_q` dan ablasi token `decade_*`,
+- duplicate-slot rate.
 
 ## 4. Dataset
 
@@ -492,6 +502,231 @@ Saat batas rank 10 jatuh di tengah kelompok bernilai sama, urutan di dalam
 kelompok itu ditentukan oleh cara `torch.topk` memecah seri, bukan oleh kualitas.
 
 
+## 10C. Candidate Pool Evaluasi
+
+### 10C.1 Sumber Ground Truth Eksternal
+
+Sistem dibangun dari fitur konten, yaitu teks semantik dan metadata kategorikal.
+Untuk menilai kualitas rekomendasi, dibutuhkan sinyal yang **tidak** berasal dari
+fitur yang sama. Kalau penilaian memakai genre dan keyword, hasilnya melingkar:
+sistem dinilai dengan bahan yang dipakai untuk membangunnya.
+
+MovieLens-32M dipakai karena berisi perilaku penonton, bukan deskripsi film.
+Pemetaan dilakukan lewat `tmdbId` pada `links.csv`, dengan pemeriksaan silang
+`imdbId`.
+
+TMDB `/similar` dipertimbangkan sebagai pembanding, tetapi diturunkan menjadi
+kompetitor baseline karena endpoint itu dibangun dari genre dan keyword, yaitu
+bahan yang sama dengan jalur metadata. Memakainya sebagai ground truth akan
+membuat jalur metadata menang karena alasan yang melingkar.
+
+### 10C.2 Funnel
+
+| Tahap | Film | Persen katalog |
+|---|---:|---:|
+| Katalog penuh | 386.886 | 100,00 |
+| Punya `tmdbId` | 87.461 | 22,61 |
+| Irisan dengan katalog | 85.096 | 22,00 |
+| Rilis sampai 2023-10-12 | 85.041 | 21,98 |
+| Minimal 1 rating | 81.977 | 21,19 |
+| Minimal 10 rating | 31.342 | 8,10 |
+
+Ambang 10 rating dipilih sebagai kompromi antara ukuran pool dan kekuatan
+co-occurrence. Ambang 5 memberi pool dua kali lebih besar, tetapi banyak film
+dengan riwayat rating sangat tipis.
+
+### 10C.3 Bias Pool
+
+| Kumpulan | Median `numVotes` IMDb | Median `vote_count` TMDB |
+|---|---:|---:|
+| Katalog | 80 | 1 |
+| Pool | 5.777 | 101 |
+
+Median popularitas pool sekitar 72 kali median katalog. Bahasa Inggris naik dari
+58,37 menjadi 70,68 persen, sedangkan kelompok bahasa `lainnya` turun dari 15,65
+menjadi 7,66 persen.
+
+Pool juga bukan sampel acak dalam hal perilaku: film yang punya minimal 10 rating
+adalah film yang benar-benar ditonton dan dinilai orang.
+
+### 10C.4 Konsekuensi Metodologis
+
+Evaluasi di dalam pool mengukur performa pada film populer, bukan pada seluruh
+katalog. Karena itu kesimpulan hanya berlaku untuk populasi tersebut.
+
+Ini bukan cacat yang bisa diperbaiki, karena MovieLens memang dibangun dari film
+yang ditonton. Tetapi harus dinyatakan sebagai batas generalisasi, bukan
+disembunyikan.
+
+## 10D. Ground Truth `Rel_q`
+
+### 10D.1 Definisi
+
+`Rel_q` adalah himpunan film yang dianggap relevan terhadap query `q`. Karena
+sistem bersifat item-to-item, `Rel_q` berisi tetangga dari film query, bukan
+film yang disukai seorang user.
+
+Relevansi dimaknai sebagai co-rating: dua film dianggap bertetangga kalau ada
+sejumlah user yang memberi rating positif pada keduanya.
+
+| Parameter | Nilai |
+|---|---|
+| `DATA_CUTOFF` | 2023-10-12 |
+| `POSITIVE_RATING_THRESHOLD` | 4,0 |
+| `MIN_SHARED_USERS` | 3 |
+| `MAX_NEIGHBORS` | 20 |
+| Skor | Cosine atas co-occurrence |
+
+`Q_eval` adalah himpunan query yang punya minimal satu tetangga, yaitu 27.244
+film atau 86,97 persen pool.
+
+### 10D.2 Dua Konstruksi yang Diuji
+
+**Baseline top-N per user.** Untuk setiap user diambil 20 film dengan rating
+tertinggi, lalu semua pasangan di dalam daftar itu dicatat. Konstruksi ini
+menghasilkan `Q_eval` 17.411 pada t = 1, 8.430 pada t = 3, dan 6.138 pada t = 5.
+
+**Co-occurrence penuh.** Seluruh rating positif dipakai tanpa memotong per user,
+lalu matriks co-occurrence dinormalkan. Konstruksi ini menghasilkan `Q_eval`
+27.244 pada t = 3.
+
+### 10D.3 Kelemahan Baseline Top-N
+
+**Rating yang terbuang.** Dari 15.825.261 rating positif pada pool, hanya
+3.710.196 yang terpakai, atau 23,44 persen. Artinya 76,56 persen sinyal perilaku
+dibuang sebelum ground truth dibentuk.
+
+**Tie-break yang tidak netral.** `ratings.csv` tersusun menurut `userId` lalu
+`movieId` naik. Saat puluhan film bernilai 5,0 dan hanya 20 slot tersedia,
+pengurutan stabil memilih film dengan `movieId` kecil, yaitu film lama. Bias ini
+sistematis dan searah dengan bias era.
+
+Karena kedua alasan itu, baseline disimpan sebagai catatan pembanding, bukan
+dipakai sebagai definisi final.
+
+### 10D.4 Varian Skor
+
+Tiga varian diuji pada himpunan tetangga yang sama: raw count, cosine, PPMI, dan
+damped. Cosine dan PPMI memberi `Q_eval` identik karena himpunan tetangganya
+sama; yang berbeda hanya skalanya.
+
+Cosine dipilih karena berada di rentang 0 sampai 1 dan mudah dibaca. PPMI
+menghasilkan skala log yang bisa jauh di atas 1. Karena skor `Rel_q` tidak
+dipakai untuk fusion, perbedaan ini tidak memengaruhi metrik, tetapi cosine
+lebih mudah dilaporkan.
+
+### 10D.5 Validasi Tanpa Melingkar
+
+`Rel_q` dibangun murni dari rating, sehingga genre dapat dipakai sebagai penguji
+independen:
+
+| Pembanding | Median Jaccard genre | Persen tanpa genre sama |
+|---|---:|---:|
+| Tetangga peringkat 1 | 0,500 | 14,8 |
+| Tetangga peringkat 20 | 0,333 | 25,6 |
+| Film acak dari pool | 0,000 | 53,9 |
+
+Gradasinya searah. Uji ini perlu tetapi tidak cukup, karena hanya membuktikan
+kemiripan kategori, bukan kemiripan selera.
+
+### 10D.6 Status Definisi
+
+Definisi ini dipilih karena paling layak secara teknis, dan **belum** final.
+Keputusan akhir menunggu pembimbing. Sensitivitas `MAX_NEIGHBORS` di Bagian 10F
+mengukur seberapa besar pengaruh batas ini terhadap kesimpulan.
+
+## 10E. Protokol Evaluasi
+
+### 10E.1 Perankingan Ulang In-Pool
+
+Peringkat **tidak** diambil dari tabel fusion full-catalog lalu disaring. Dua
+alasan:
+
+**Slot tidak lengkap.** Rekomendasi full-catalog yang jatuh ke pool hanya 6,66
+sampai 9,52 persen per `alpha`, dengan baseline acak 8,10 persen. Setelah
+disaring, banyak query tidak menyisakan 10 slot.
+
+**Skala tidak komparabel.** Tabel full-catalog dinormalisasi terhadap 386.886
+kandidat min-max. Kalau disaring, batas normalisasinya tetap berasal dari
+katalog penuh, sehingga skor antar query tidak sebanding.
+
+Karena itu perankingan dihitung ulang terhadap 31.326 kandidat, dengan min-max
+**di dalam pool** dan eksklusi diri sebelum normalisasi. Hasilnya 272.440 baris
+per `alpha` dan 0 self recommendation.
+
+Konsekuensi yang harus dijaga: skor in-pool tidak boleh dicampur dengan skor
+full-catalog dalam satu tabel.
+
+### 10E.2 Metrik
+
+| Item | Nilai |
+|---|---|
+| Pustaka | `ir_measures` 0.4.3 |
+| Metrik | `P@10`, `R@10`, `nDCG@10`, `AP@10` |
+| Relevansi | Biner |
+| Query | 27.244 |
+
+ID diubah ke string karena `pytrec_eval` menuntut tipe itu.
+
+`R@10` dan `P@10` tidak independen, karena median `|Rel_q|` adalah 20 sehingga
+`R@10` kira-kira setengah `P@10`. Keduanya dilaporkan untuk kelengkapan, bukan
+sebagai dua bukti terpisah.
+
+### 10E.3 Uji Statistik
+
+| Uji | Fungsi |
+|---|---|
+| Friedman | Menguji apakah tujuh `alpha` setara, tanpa asumsi normalitas |
+| Nemenyi | Post-hoc berpasangan, dasar diagram critical difference |
+| Wilcoxon | Membandingkan dua `alpha` per query |
+| Rank-biserial | Effect size untuk Wilcoxon, rentang -1 sampai 1 |
+
+Dengan 27.244 query, hampir semua perbedaan menjadi signifikan. Karena itu
+effect size dipakai sebagai dasar klaim, bukan p-value. Ambang pembacaan yang
+dipakai: di bawah 0,1 dapat diabaikan, 0,1 sampai 0,3 kecil, 0,3 sampai 0,5
+sedang, di atas 0,5 besar.
+
+### 10E.4 Stratifikasi Era
+
+Karena kunci jawaban bias era, evaluasi dipecah berdasarkan jarak tahun antara
+query dan tetangga relevannya, dengan batas 5 tahun.
+
+Sebuah query dapat masuk dua strata sekaligus, karena satu query bisa punya
+tetangga sezaman dan tetangga lintas era. Irisannya 24.238 query atau 89,0
+persen. Karena itu jumlah query kedua strata tidak boleh dijumlahkan.
+
+Nilai absolut same-era dan cross-era tidak boleh dibandingkan langsung, karena
+himpunan relevannya berbeda. Yang dibandingkan adalah urutan `alpha` di dalam
+satu strata, rasio antar strata, dan effect size pasangannya.
+
+### 10E.5 Interpretasi yang Dilarang
+
+Tiga klaim yang tidak boleh diambil dari hasil ini:
+
+1. Menganggap nilai absolut nDCG sekitar 0,13 sebagai ukuran mutlak kualitas
+   sistem. Angka itu bergantung pada ketatnya kunci jawaban.
+2. Menganggap keunggulan `alpha` rendah sebagai bukti kualitas, tanpa
+   menyebutkan bahwa jalur metadata lebih terkunci era daripada kunci
+   jawabannya sendiri.
+3. Menganggap perbedaan signifikan sebagai perbedaan berarti. `alpha` 0.4 lawan
+   0.2 signifikan dengan effect size 0,059, yang dapat diabaikan.
+
+## 10F. Sensitivitas `MAX_NEIGHBORS`
+
+Batas 20 dipilih karena dua kali `TOP_K`, bukan karena hasil pengukuran. Karena
+itu batas ini diuji pada 50.
+
+Perankingan tidak dihitung ulang, karena peringkat berasal dari embedding dan
+metadata, bukan dari `Rel_q`. Yang berubah hanya kunci jawaban.
+
+Hasilnya: urutan `alpha` tidak berubah, pasangan setara tetap dua, dan seluruh
+effect size bergeser kurang dari 0,02. Kurva nDCG terangkat seragam dengan
+pengali rata-rata 1,277 dan simpangan baku 0,009, yang berarti batas tetangga
+menggeser level nilai tanpa mengubah bentuk kurva.
+
+Uji ini membandingkan dua nilai, bukan memilih nilai yang benar. Stratifikasi era
+juga belum diulang pada K = 50.
+
 ## 11. Keputusan dan Rasional
 
 | Keputusan | Alasan | Alternatif | Dampak |
@@ -511,6 +746,17 @@ kelompok itu ditentukan oleh cara `torch.topk` memecah seri, bukan oleh kualitas
 | Normalisasi min-max per query | Kedua jalur punya nol yang bermakna | Z-score | Skor berada di rentang 0 sampai 1 yang mudah dibaca |
 | Pengecualian diri dengan `NaN` | Menjaga batas normalisasi tetap benar | `-inf` sebelum normalisasi | Normalisasi tidak rusak |
 | Embedding dinormalisasi | Cosine = dot product | Normalisasi saat query | Perhitungan lebih efisien |
+| MovieLens-32M sebagai ground truth | Memberi sinyal perilaku yang independen dari fitur konten | TMDB `/similar` | Penilaian tidak melingkar dengan pipeline genre dan keyword |
+| Pool minimal 10 rating per film | Menyeimbangkan ukuran pool dan kekuatan co-occurrence | Ambang 5 atau 25 | Pool 31.326 film, 8,10 persen katalog |
+| `Rel_q` memakai co-occurrence penuh | Baseline top-N membuang 76,56 persen rating positif dan bias tie-break `movieId` | Baseline top-N per user | `Q_eval` naik dari 8.430 menjadi 27.244 |
+| Skor cosine, bukan PPMI | Himpunan tetangga identik, cosine berada di rentang 0 sampai 1 | PPMI | Skor lebih mudah dibaca, `Q_eval` tidak berubah |
+| `MIN_SHARED_USERS = 3` | Ambang 1 terlalu longgar, ambang 5 memangkas cakupan | 1 atau 5 | `Q_eval` 27.244, 86,97 persen pool |
+| `MAX_NEIGHBORS = 20` | Dua kali `TOP_K`, memberi ruang gerak Recall | 10 atau 50 | Diuji pada 50; urutan `alpha` tidak berubah |
+| Perankingan dihitung ulang in-pool | Hasil saringan tidak menyisakan 10 slot dan skalanya tidak komparabel | Post-filtering | Skor in-pool tidak boleh dicampur dengan skor katalog penuh |
+| Min-max di dalam pool | Batas normalisasi harus sama dengan himpunan kandidat yang dinilai | Min-max katalog penuh | Skor in-pool 0,288675 sampai 1,0 |
+| Metrik lewat `ir_measures` | Empat metrik sekaligus dengan implementasi `pytrec_eval` | Implementasi manual | ID query dan dokumen diubah ke string |
+| Effect size, bukan hanya p-value | Dengan 27.244 query hampir semua perbedaan signifikan | Hanya p-value | Selisih 0.4 lawan 0.2 dinilai dapat diabaikan |
+| Batas era 5 tahun | Memisahkan tetangga sezaman dan lintas era pada skala yang masuk akal | 3 atau 10 tahun | Rasio same/cross bergerak dari 3,09 ke 1,47 |
 
 ## 12. Asumsi
 
@@ -528,6 +774,14 @@ kelompok itu ditentukan oleh cara `torch.topk` memecah seri, bukan oleh kualitas
    sutradara, penulis, aktor, dan genre.
 8. Skor kemiripan kedua jalur dapat dibandingkan setelah normalisasi min-max.
    Asumsi ini yang diuji pada RQ4 dan belum divalidasi secara formal.
+9. Rating positif dari MovieLens mencerminkan kemiripan selera, bukan sekadar
+   kemiripan genre atau periode.
+10. Dua puluh tetangga teratas pada `Rel_q` cukup mewakili himpunan film relevan.
+11. Relevansi biner memadai, sehingga tingkat kedekatan di dalam `Rel_q` tidak
+    dibedakan.
+12. Candidate pool cukup untuk membandingkan `alpha`, walaupun tidak mewakili
+    seluruh katalog.
+13. Selisih tahun rilis adalah proksi yang sah untuk jarak era.
 
 ## 13. Keterbatasan
 
@@ -556,10 +810,26 @@ kelompok itu ditentukan oleh cara `torch.topk` memecah seri, bukan oleh kualitas
 - Fusion dihitung pada skor kemiripan, bukan pada rating. Rating hanya dipakai
   untuk analisis deskriptif.
 - Tabel top-K dibangun tanpa filter popularitas.
+- Candidate pool condong ke film populer, dengan median `numVotes` 5.777
+  berbanding 80 pada katalog, dan condong ke bahasa Inggris, 70,68 berbanding
+  58,37 persen.
+- Sebanyak 40,8 persen query memberi nDCG nol pada semua `alpha`, sehingga
+  metrik digerakkan oleh 16.117 query yang informatif.
+- `R@10` dan `P@10` tidak independen karena median `|Rel_q|` 20.
+- Antara 49,7 dan 64,2 persen query seri pada perbandingan terhadap `alpha` 0.4,
+  tergantung pasangannya. Klaim praktis bergantung pada minoritas query.
+- Kunci jawaban bias era, dengan median selisih tahun 4,0 berbanding 15,5 untuk
+  film acak, sehingga sebagian keunggulan `alpha` rendah searah dengan bias itu.
+- Stratifikasi era belum diulang pada `MAX_NEIGHBORS` 50.
+- Nilai absolut nDCG@10 sekitar 0,13 tidak boleh dibaca sebagai ukuran mutlak
+  kualitas sistem, karena sangat bergantung pada ketatnya definisi `Rel_q`.
+- Definisi `Rel_q` masih menunggu keputusan pembimbing.
+- TMDB `/similar` belum dipakai sebagai pembanding, karena endpoint itu dibangun
+  dari genre dan keyword sehingga melingkar terhadap jalur metadata.
 
 ## 14. Reproducibility
 
-Urutan reproduksi Phase 1 sampai 5:
+Urutan reproduksi Phase 1 sampai 10:
 
 ```text
 1. Load raw CSV
@@ -579,21 +849,53 @@ Urutan reproduksi Phase 1 sampai 5:
 15. Build top-K metadata 3.868.860 baris
 16. Late fusion eksak untuk tujuh alpha
 17. Verifikasi bentuk, konsistensi batas, pengecualian diri
+18. Verifikasi checksum MovieLens-32M
+19. Join tmdbId ke katalog, cross-check imdbId
+20. Bentuk funnel lima tahap, candidate pool 31.326
+21. Bangun co-occurrence pada pool
+22. Bentuk Rel_q cosine t=3, MAX_NEIGHBORS=20
+23. Ukur Q_eval dan jalankan random-pair control
+24. Perankingan ulang in-pool untuk tujuh alpha
+25. Hitung P@10, R@10, nDCG@10, AP@10
+26. Uji Friedman, Nemenyi, Wilcoxon dengan effect size
+27. Stratifikasi era dan uji per strata
+28. Sensitivitas MAX_NEIGHBORS=50
 ```
 
 Semua parameter penting dicatat di
 `artifacts/archive/semantic_baseline/config.json`,
 `results/semantic/config.json`,
 `results/final_dataset/config.json`,
-`results/metadata/config.json`, dan
-`results/fusion/fusion_config.json`.
+`results/metadata/config.json`,
+`results/fusion/fusion_config.json`,
+`results/evaluations/funnel_manifest.json`,
+`results/evaluations/relq_manifest.json`,
+`results/evaluations/relq_comparison_manifest.json`,
+`results/inpool/inpool_manifest.json`,
+`results/evaluations/metric_manifest_A.json`,
+`results/evaluations/stat_manifest.json`,
+`results/evaluations/temporal_bias_manifest.json`, dan
+`results/evaluations/sensitivity_k50_manifest.json`.
 
 ## 15. Yang Belum Dikerjakan
 
-1. Ground truth item-to-item, termasuk pengukuran irisan dengan dataset eksternal.
-2. Metrik Precision@K, Recall@K, MAP@K, dan NDCG@K.
-3. Pemilihan `alpha` terbaik berdasarkan metrik.
+Sudah selesai dan tidak lagi masuk daftar: ground truth item-to-item, metrik
+`Precision@K`, `Recall@K`, `nDCG@K`, dan `AP@K`, pemilihan `alpha` terbaik, uji
+signifikansi statistik, stratifikasi era, dan sensitivitas `MAX_NEIGHBORS`.
+
+1. Sensitivitas `Rel_q` dengan jendela waktu 2015 ke atas, untuk mengurangi
+   censoring temporal pada rating lama.
+2. Ablasi 16 token `decade_*` pada fitur metadata, termasuk pembangunan ulang
+   matriks metadata, fusion, dan perankingan in-pool. Ini uji yang paling
+   berpotensi mengubah kesimpulan, karena era-lock jalur metadata diduga berasal
+   dari token tersebut.
+3. Gabungan dua uji di atas sebagai uji ketahanan terakhir.
 4. Analisis distribusi skor dan titik netral efektif `alpha` (RQ4).
-5. Metrik beyond-accuracy: catalog coverage, Gini, intra-list diversity, novelty.
-6. Recommendation engine untuk query film tunggal.
-7. Uji signifikansi statistik antar nilai `alpha`.
+5. Metrik beyond-accuracy selain catalog coverage: Gini, intra-list diversity,
+   novelty.
+6. Duplicate-slot rate, yaitu porsi slot rekomendasi yang berisi film dengan teks
+   kembar.
+7. Recommendation engine untuk query film tunggal.
+8. Keputusan pembimbing mengenai definisi final `Rel_q`, ambang candidate pool,
+   status TMDB `/similar`, dan varian metrik yang dilaporkan.
+9. Penulisan Bab III dan Bab IV.

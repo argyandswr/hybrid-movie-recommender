@@ -1,16 +1,24 @@
 # Experiment Log - Hybrid Recommendation Pipeline
 
-Dokumen ini mencatat eksekusi teknis pipeline fitur hingga late fusion. Bagian
-1-11 mendokumentasikan run baseline semantik sebagai arsip. Bagian 12 mencatat
-run aktif dengan MPNet, Bagian 13 mencatat pipeline metadata, dan Bagian 14
-mencatat late fusion. Dokumen ini **bukan** laporan evaluasi rekomendasi formal.
+Dokumen ini mencatat eksekusi teknis pipeline dari pembentukan fitur hingga
+evaluasi. Bagian 1-11 mendokumentasikan run baseline semantik sebagai arsip.
+Bagian 12 mencatat run aktif dengan MPNet, Bagian 13 pipeline metadata, Bagian
+14 late fusion, Bagian 15 funnel MovieLens dan candidate pool, Bagian 16 ground
+truth `Rel_q`, Bagian 17 perankingan in-pool, Bagian 18 metrik dan uji statistik,
+dan Bagian 19 sensitivitas `MAX_NEIGHBORS`.
+
+Bagian 18 berisi evaluasi kuantitatif, tetapi dokumen ini tetap mencatat eksekusi
+teknis, bukan naskah hasil. Pembahasan dan kesimpulan untuk laporan ditulis
+terpisah.
 
 > **Status dokumen:** Bagian 1-11 mendokumentasikan run baseline 396.254 film
 > pada 12 November 2026 dan disimpan sebagai arsip. Run aktif memakai dataset
 > pemodelan 386.886 film dengan model MPNet; ringkasannya ada di Bagian 12.
-> Phase 4 dan 5, yaitu matriks metadata dan late fusion, didokumentasikan di
-> Bagian 13 dan 14. Path artifact pada bagian 1-11 mengikuti lokasi saat run; di
-> repository sekarang baseline disimpan di `artifacts/archive/semantic_baseline/`.
+> Phase 4 sampai 10, yaitu matriks metadata, late fusion, funnel MovieLens,
+> ground truth, perankingan in-pool, evaluasi, dan sensitivitas, didokumentasikan
+> di Bagian 13 sampai 19. Path artifact pada bagian 1-11 mengikuti lokasi saat
+> run; di repository sekarang baseline disimpan di
+> `artifacts/archive/semantic_baseline/`.
 
 Tanggal pencatatan baseline: 12 November 2026.
 
@@ -586,16 +594,633 @@ membangun DataFrame lalu menulis CSV.
 Total tujuh file sekitar 671 MB. Ketujuh CSV tidak masuk Git karena dapat
 dibangun ulang, sedangkan `fusion_config.json` disimpan.
 
-## 15. Rencana Berikutnya
+## 15. Phase 6 - Funnel MovieLens dan Candidate Pool
+
+**Tanggal pencatatan:** 11 Desember 2026.
+
+### 15.1 Tujuan
+
+Tahap ini menjawab dua pertanyaan. Pertama, berapa banyak film katalog yang punya
+padanan di MovieLens-32M. Kedua, dari yang punya padanan, berapa banyak yang
+layak menjadi kandidat evaluasi.
+
+MovieLens dipakai sebagai sumber ground truth karena berisi perilaku penonton,
+sedangkan seluruh fitur sistem dibangun dari konten. Sifatnya independen
+terhadap jalur semantik dan jalur metadata, sehingga tidak melingkar.
+
+### 15.2 Ringkasan
+
+| Item | Nilai |
+|---|---|
+| Dataset eksternal | MovieLens-32M, checksum terverifikasi |
+| Katalog pemodelan | 386.886 |
+| Irisan mentah | 85.096 baris, 85.061 film unik (22,00 persen) |
+| Candidate pool | 31.342 baris, 31.326 film unik (8,10 persen) |
+| Ambang rating per film | minimal 10 |
+| Batas waktu rilis | 2023-10-12 |
+
+### 15.3 Funnel Lima Tahap
+
+| Tahap | Film | Persen katalog | Persen tahap sebelumnya |
+|---|---:|---:|---:|
+| Katalog penuh | 386.886 | 100,00 | - |
+| `links.csv` punya `tmdbId` | 87.461 | 22,61 | 22,61 |
+| Irisan `tmdbId` dengan katalog | 85.096 | 22,00 | 97,30 |
+| Tambah rilis sampai 2023-10-12 | 85.041 | 21,98 | 99,94 |
+| Tambah minimal 1 rating | 81.977 | 21,19 | 96,40 |
+| Tambah minimal 5 rating | 43.010 | 11,12 | 52,47 |
+| Tambah minimal 10 rating | 31.342 | 8,10 | 72,87 |
+| Tambah minimal 25 rating | 20.875 | 5,40 | 66,60 |
+
+Tahap 3 hampir tidak membuang apa pun, karena katalog memang sudah dibatasi
+tanggal pengumpulan. Tahap 4 adalah penyaring terbesar: hanya 37 persen film
+yang punya padanan ternyata punya minimal 10 rating di MovieLens.
+
+Ambang 10 dipilih sebagai kompromi. Ambang 5 memberi pool dua kali lebih besar
+tetapi banyak film dengan riwayat rating sangat tipis, sehingga co-occurrence-nya
+rapuh. Ambang 25 memangkas pool menjadi dua per tiga tanpa menambah kualitas
+padanan secara proporsional.
+
+### 15.4 Bias Popularitas dan Bahasa
+
+Pool bukan sampel acak katalog. Ini harus dinyatakan sebelum metrik apa pun
+dibaca.
+
+| Kumpulan | n | Median `numVotes` IMDb | Median `vote_count` TMDB |
+|---|---:|---:|---:|
+| Katalog | 386.886 | 80 | 1 |
+| Pool (minimal 10 rating) | 31.342 | 5.777 | 101 |
+
+Median popularitas pool sekitar 72 kali median katalog.
+
+| Bahasa | Katalog (persen) | Pool (persen) | Selisih poin |
+|---|---:|---:|---:|
+| `en` | 58,37 | 70,68 | +12,32 |
+| `fr` | 5,39 | 5,76 | +0,37 |
+| `es` | 4,39 | 1,98 | -2,41 |
+| `de` | 3,24 | 1,83 | -1,40 |
+| `ja` | 3,23 | 3,26 | +0,03 |
+| `it` | 2,38 | 1,98 | -0,39 |
+| `ru` | 1,88 | 2,27 | +0,40 |
+| `pt` | 1,63 | 0,54 | -1,09 |
+| `hi` | 1,53 | 1,71 | +0,19 |
+| `zh` | 1,48 | 0,97 | -0,51 |
+| `ko` | 0,83 | 1,36 | +0,53 |
+| `lainnya` | 15,65 | 7,66 | -7,99 |
+
+Konsekuensinya, evaluasi di dalam pool mengukur performa pada film yang dikenal
+penonton, bukan pada seluruh katalog. Ini bukan cacat yang bisa diperbaiki,
+karena MovieLens memang dibangun dari film yang ditonton orang.
+
+### 15.5 Berapa Rekomendasi yang Bisa Dinilai
+
+Sebelum perankingan ulang, diukur dulu berapa persen rekomendasi full-catalog
+yang jatuh ke dalam pool. Tanpa angka ini, pembaca akan mengira seluruh 10 slot
+selalu bisa dinilai.
+
+| `alpha` | Total rekomendasi | Masuk pool | Persen masuk pool |
+|---|---:|---:|---:|
+| 0.0 | 3.868.860 | 295.272 | 7,63 |
+| 0.2 | 3.868.860 | 257.560 | 6,66 |
+| 0.4 | 3.868.860 | 300.503 | 7,77 |
+| 0.5 | 3.868.860 | 323.709 | 8,37 |
+| 0.6 | 3.868.860 | 345.815 | 8,94 |
+| 0.8 | 3.868.860 | 368.503 | 9,52 |
+| 1.0 | 3.868.860 | 312.958 | 8,09 |
+
+Baseline acak adalah 8,10 persen, yaitu proporsi pool terhadap katalog. Artinya
+rekomendasi full-catalog tidak lebih condong ke pool daripada pilihan acak.
+
+Sebaran per query juga diukur:
+
+| `alpha` | Rata-rata masuk pool | Query tanpa satu pun masuk pool (persen) |
+|---|---:|---:|
+| 0.0 | 0,763 | 70,11 |
+| 0.2 | 0,666 | 73,01 |
+| 0.4 | 0,777 | 68,70 |
+| 0.5 | 0,837 | 65,63 |
+| 0.6 | 0,894 | 61,70 |
+| 0.8 | 0,952 | 53,25 |
+| 1.0 | 0,809 | 52,73 |
+
+Sebagian besar query tidak mendapat satu pun rekomendasi yang bisa dinilai.
+Ini alasan perankingan ulang in-pool diperlukan, dan alasannya dibahas di
+Bagian 17.
+
+### 15.6 Output
+
+| File | Isi |
+|---|---|
+| `results/evaluations/movielens_funnel_summary.csv` | Funnel lima tahap |
+| `results/evaluations/movielens_pool_hit_distribution.csv` | Sebaran rekomendasi masuk pool |
+| `results/evaluations/movielens_recommendation_overlap.csv` | Persen rekomendasi masuk pool |
+| `results/evaluations/funnel_manifest.json` | Konfigurasi dan checksum |
+| `results/evaluations/pool_movielens_min10.csv` | Candidate pool 31.326 film |
+
+## 16. Phase 7 - Ground Truth `Rel_q` dan `|Q_eval|`
+
+**Tanggal pencatatan:** 12 Desember 2026.
+
+### 16.1 Ringkasan
+
+| Item | Nilai |
+|---|---|
+| `DATA_CUTOFF` | 2023-10-12 |
+| `POSITIVE_RATING_THRESHOLD` | 4,0 |
+| Candidate pool | 31.326 |
+| Definisi terpilih | cosine co-occurrence, `MIN_SHARED_USERS` = 3, `MAX_NEIGHBORS` = 20 |
+| `Q_eval` | 27.244 (86,97 persen pool) |
+| Median `\|Rel_q\|` di `Q_eval` | 20 |
+| Pasangan unik tak berarah | 41.072.365 |
+
+Dua konstruksi diuji. Bagian A memakai baseline top-N per user, yang memotong
+rating. Bagian B memakai co-occurrence penuh, yang tidak memotong apa pun.
+Seluruh angka Bagian A disimpan apa adanya sebagai pembanding, termasuk
+kelemahannya.
+
+### 16.2 Bagian A: Baseline Top-N per User
+
+Untuk setiap user, diambil maksimal `USER_TOP_N = 20` film dengan rating
+tertinggi, lalu semua pasangan di dalam daftar itu dicatat.
+
+| Item | t = 1 | t = 3 | t = 5 |
+|---|---:|---:|---:|
+| `Q_eval` | 17.411 | 8.430 | 6.138 |
+| Persen pool | 55,58 | 26,91 | 19,59 |
+| Median `\|Rel_q\|` di `Q_eval` | 75 | 41,5 | 45 |
+| Persentil 90 di `Q_eval` | 1.115 | 740 | 629 |
+| `\|Rel_q\|` maksimum | 9.973 | 5.595 | 4.453 |
+| Pasangan unik tak berarah | 3.271.352 | 998.527 | 643.918 |
+| Median rating MovieLens di `Q_eval` | 221 | 1.056 | 1.788 |
+| Median rating MovieLens yang gugur | 19 | 28 | 32 |
+
+Dua kelemahan yang tercatat:
+
+**Pertama, `USER_TOP_N = 20` membuang sebagian besar rating.** Dari 15.825.261
+rating positif pada pool, hanya 3.710.196 yang dipakai, atau 23,44 persen.
+
+**Kedua, nilai seri diputus berdasarkan urutan file.** `ratings.csv` tersusun
+menurut `userId` lalu `movieId` naik, dan pengurutan stabil mempertahankan
+urutan itu. Saat puluhan film bernilai 5,0, yang terpilih cenderung film dengan
+`movieId` kecil, yaitu film lama. Ini bias sistematis, bukan tie-break netral.
+
+Karena kedua alasan itu, baseline tidak dipakai sebagai definisi final.
+
+### 16.3 Bagian B: Co-occurrence Penuh
+
+Bagian B memakai seluruh rating positif tanpa memotong per user, lalu
+menormalkan matriks co-occurrence menjadi tiga varian skor.
+
+| Skenario | `Q_eval` | Persen pool | Median `\|Rel_q\|` | Median rating `Q_eval` | Median rating gugur |
+|---|---:|---:|---:|---:|---:|
+| baseline top-20 t=3 | 8.430 | 26,91 | 41,5 | 1.056,5 | 28 |
+| cosine t=3 | 27.244 | 86,97 | 20 | 72 | 13 |
+| ppmi t=3 | 27.244 | 86,97 | 20 | 72 | 13 |
+| cosine t=5 | 23.454 | 74,87 | 20 | 107 | 14 |
+| ppmi t=5 | 23.454 | 74,87 | 20 | 107 | 14 |
+| damped t=5 | 23.454 | 74,87 | 20 | 107 | 14 |
+
+Cosine dan PPMI memakai himpunan tetangga yang sama, sehingga `Q_eval` identik.
+Yang berbeda hanya skala skornya.
+
+### 16.4 Kenapa Cosine t = 3
+
+**Cakupan evaluasi.** t = 3 memberi 27.244 query, atau 86,97 persen pool. Pada
+t = 5 turun menjadi 23.454. Cakupan lebih luas berarti kesimpulan lebih sedikit
+bergantung pada sekelompok kecil film populer.
+
+**Kommensurabilitas skor.** PPMI menghasilkan skala log yang bisa jauh di atas
+1, sedangkan cosine berada di rentang 0 sampai 1. Karena skor itu tidak dipakai
+untuk fusion, dampaknya kecil, tetapi cosine lebih mudah dibaca dan dilaporkan.
+
+**Bukan keputusan final.** Definisi ini dipilih karena paling layak secara
+teknis dan harus disetujui pembimbing. Sensitivitas `MAX_NEIGHBORS` di Bagian 19
+menguji seberapa besar pengaruh batas ini.
+
+### 16.5 Sanity Check Kualitatif dan Random-Pair Control
+
+Sepuluh tetangga teratas untuk empat film dibandingkan lintas sumber. Pola yang
+dicari bukan sekadar "bagus", tetapi apakah baseline memunculkan film populer
+saja sementara cosine memunculkan film yang benar-benar sekelompok.
+
+Karena `Rel_q` dibangun murni dari rating dan tidak memakai genre, genre dapat
+dipakai sebagai penguji independen:
+
+| Pembanding | Median Jaccard genre | Rata-rata | Persen tanpa genre sama |
+|---|---:|---:|---:|
+| Tetangga peringkat 1 | 0,500 | 0,469 | 14,8 |
+| Tetangga peringkat 20 | 0,333 | 0,339 | 25,6 |
+| Film acak dari pool | 0,000 | 0,165 | 53,9 |
+
+Gradasinya searah: tetangga peringkat 1 paling mirip, peringkat 20 di tengah,
+film acak paling tidak mirip. Uji ini perlu tetapi tidak cukup, karena hanya
+membuktikan kemiripan kategori, bukan kemiripan selera.
+
+### 16.6 Output
+
+| File | Isi |
+|---|---|
+| `results/evaluations/relq_cosine_t3.npz` | `query_index` dan `relq` untuk evaluasi |
+| `results/evaluations/relq_qeval_summary.csv` | Ringkasan Bagian A |
+| `results/evaluations/relq_comparison_summary.csv` | Perbandingan baseline, cosine, PPMI, damped |
+| `results/evaluations/relq_comparison_manifest.json` | Konfigurasi Bagian B |
+| `results/evaluations/relq_qualitative_check.csv` | Sepuluh tetangga teratas empat film |
+| `results/evaluations/relq_random_pair_control.csv` | Random-pair control berbasis genre |
+| `results/evaluations/relq_manifest.json` | Konfigurasi Bagian A |
+| `results/evaluations/pool_cooccurrence.npz` | Matriks co-occurrence ringkas |
+| `results/evaluations/pool_cooccurrence_full.npz` | Co-occurrence penuh, 178 MB, tidak masuk Git |
+
+## 17. Phase 8 - Perankingan In-Pool
+
+**Tanggal pencatatan:** 13 Desember 2026.
+
+### 17.1 Ringkasan
+
+| Item | Nilai |
+|---|---|
+| Candidate pool | 31.326 |
+| Query evaluasi | 27.244 |
+| `TOP_K` | 10 |
+| `BLOCK_SIZE` | 128 |
+| Nilai `alpha` | 7 |
+| Baris per `alpha` | 272.440 |
+| Normalisasi | Min-max di dalam pool |
+| Pengecualian diri | `NaN` sebelum normalisasi, `-inf` sesudahnya |
+| Self recommendation | 0 |
+
+### 17.2 Kenapa Dihitung Ulang, Bukan Disaring
+
+Tabel fusion di Bagian 14 dinormalisasi terhadap 386.886 kandidat. Kalau hasil
+itu disaring ke pool, yang tersisa hanya 6,66 sampai 9,52 persen per `alpha`,
+dan skornya masih membawa skala normalisasi katalog penuh.
+
+Dua masalah muncul. Pertama, banyak query tidak menyisakan 10 slot sehingga
+daftar tidak lengkap. Kedua, skor antar query tidak komparabel setelah disaring,
+karena batas min-max-nya berbeda.
+
+Karena itu perankingan dihitung ulang terhadap 31.326 kandidat. Konsekuensinya
+skornya berbeda dari tabel fusion full-catalog, dan keduanya tidak boleh
+dicampur dalam satu tabel.
+
+### 17.3 Verifikasi
+
+| Pemeriksaan | Hasil |
+|---|---|
+| Baris per `alpha` | 272.440 |
+| Film query per `alpha` | 27.244 |
+| Self recommendation | 0 |
+| Skor minimum | 0,288675 pada `alpha` 0.0, 0,549490 pada `alpha` 1.0 |
+| Skor maksimum | 1,0 di semua `alpha` |
+| Cakupan pool | 90,57 sampai 93,35 persen |
+| Irisan top-10 `alpha` 0.0 dan 1.0 | 0,39 dari 10, median 0 |
+
+`alpha` 1.0 diverifikasi identik dengan peringkat semantik murni, dan `alpha` 0.0
+identik dengan metadata murni, untuk tiga film uji. Artinya normalisasi dan
+fusion tidak merusak batas.
+
+Irisan 0,39 dari 10 adalah bukti bahwa kedua jalur merekomendasikan film yang
+hampir sepenuhnya berbeda. Kalau irisannya besar, uji `alpha` tidak akan
+bermakna.
+
+### 17.4 Output
+
+| File | Isi |
+|---|---|
+| `results/inpool/fused_inpool_top10_alpha_000.csv` | `alpha` 0.0, metadata murni |
+| `results/inpool/fused_inpool_top10_alpha_020.csv` | `alpha` 0.2 |
+| `results/inpool/fused_inpool_top10_alpha_040.csv` | `alpha` 0.4 |
+| `results/inpool/fused_inpool_top10_alpha_050.csv` | `alpha` 0.5 |
+| `results/inpool/fused_inpool_top10_alpha_060.csv` | `alpha` 0.6 |
+| `results/inpool/fused_inpool_top10_alpha_080.csv` | `alpha` 0.8 |
+| `results/inpool/fused_inpool_top10_alpha_100.csv` | `alpha` 1.0, semantik murni |
+| `results/inpool/inpool_manifest.json` | Konfigurasi |
+
+Tujuh CSV sekitar 46 MB dan tidak masuk Git karena dapat dibangun ulang.
+
+## 18. Phase 9 - Metrik, Uji Statistik, dan Stratifikasi Era
+
+**Tanggal pencatatan:** 14 Desember 2026.
+
+### 18.1 Protokol
+
+| Item | Nilai |
+|---|---|
+| Pustaka | `ir_measures` 0.4.3 |
+| Metrik | `P@10`, `R@10`, `nDCG@10`, `AP@10` |
+| Relevansi | Biner, hanya anggota `Rel_q` |
+| Query | 27.244 |
+| ID query dan dokumen | String, karena `pytrec_eval` menuntut tipe itu |
+
+### 18.2 Hasil Metrik
+
+| `alpha` | `P@10` | `R@10` | `nDCG@10` | `AP@10` |
+|---|---:|---:|---:|---:|
+| 0.0 | 0,1006 | 0,0507 | 0,1233 | 0,0345 |
+| 0.2 | 0,1088 | 0,0549 | 0,1327 | 0,0373 |
+| 0.4 | **0,1103** | **0,0557** | **0,1347** | **0,0375** |
+| 0.5 | 0,1056 | 0,0533 | 0,1295 | 0,0357 |
+| 0.6 | 0,0959 | 0,0485 | 0,1184 | 0,0321 |
+| 0.8 | 0,0671 | 0,0341 | 0,0835 | 0,0217 |
+| 1.0 | 0,0418 | 0,0213 | 0,0519 | 0,0129 |
+
+Keempat metrik memberi urutan puncak yang sama, yaitu `alpha` 0.4. `R@10`
+hampir tepat setengah `P@10` karena median `|Rel_q|` adalah 20, sehingga kedua
+metrik tidak independen.
+
+### 18.3 Diagnostik Bias Era
+
+Sebelum metrik dipercaya, diukur dulu seberapa dekat rekomendasi dengan tahun
+query. Median selisih tahun dihitung per query, lalu diambil mediannya antar
+query.
+
+| Skenario | Median selisih tahun | Rata-rata | Persen query dengan median sampai 5 tahun | Sampai 10 tahun |
+|---|---:|---:|---:|---:|
+| `Rel_q` (kunci jawaban) | 4,0 | 7,3 | 57,8 | 78,8 |
+| Film acak | 15,5 | 20,7 | 3,3 | 25,1 |
+| `alpha` 0.0 | 3,0 | 3,9 | 84,7 | 97,2 |
+| `alpha` 0.2 | 3,0 | 4,0 | 83,6 | 96,7 |
+| `alpha` 0.4 | 3,5 | 4,5 | 79,2 | 94,6 |
+| `alpha` 0.5 | 3,5 | 5,3 | 73,5 | 91,6 |
+| `alpha` 0.6 | 4,0 | 6,7 | 63,6 | 85,7 |
+| `alpha` 0.8 | 7,5 | 11,6 | 32,8 | 64,0 |
+| `alpha` 1.0 | 12,5 | 16,5 | 11,0 | 39,3 |
+
+Kunci jawaban jelas bias era: 4,0 tahun berbanding 15,5 tahun untuk film acak.
+Jalur metadata bahkan lebih rapat daripada kunci jawabannya, yaitu 3,0 tahun.
+Jalur semantik murni justru paling longgar, 12,5 tahun, hampir mendekati acak.
+
+Ini temuan penting untuk interpretasi: keunggulan `alpha` rendah sebagian
+berasal dari kebetulan cocok dengan bias yang sudah ada di kunci jawaban.
+
+### 18.4 Stratifikasi Era
+
+Agar bias era tidak hanya dinyatakan sebagai kecurigaan, `Rel_q` dipecah menjadi
+dua himpunan per query: tetangga dengan selisih tahun 5 atau kurang (same-era),
+dan lebih dari 5 (cross-era). nDCG@10 lalu dihitung terpisah.
+
+| `alpha` | nDCG same-era | nDCG cross-era | Rasio |
+|---|---:|---:|---:|
+| 0.0 | 0,1140 | 0,0369 | 3,09 |
+| 0.2 | 0,1219 | 0,0404 | 3,02 |
+| 0.4 | 0,1219 | 0,0428 | 2,85 |
+| 0.5 | 0,1159 | 0,0428 | 2,71 |
+| 0.6 | 0,1043 | 0,0410 | 2,54 |
+| 0.8 | 0,0689 | 0,0340 | 2,03 |
+| 1.0 | 0,0384 | 0,0261 | 1,47 |
+
+Nilai absolut kedua strata tidak boleh dibandingkan langsung, karena himpunan
+relevannya berbeda dan ukurannya berbeda. Yang dibandingkan adalah urutan
+`alpha` di dalam satu strata, dan rasionya.
+
+Urutan `alpha` tidak berbalik di kedua strata. Rasio menurun dari 3,09 menjadi
+1,47, yang berarti jalur semantik lebih merata lintas era.
+
+### 18.5 Uji Signifikansi Stratifikasi Era
+
+Nilai titik saja tidak cukup untuk mengklaim sebuah `alpha` unggul di dalam
+strata. Karena itu nDCG@10 dihitung per query untuk masing-masing strata, lalu
+diuji dengan Wilcoxon.
+
+Sebuah query bisa punya tetangga sezaman dan tetangga lintas era sekaligus,
+sehingga jumlah query kedua strata tidak boleh dijumlahkan.
+
+| Kelompok | Jumlah query | Persen |
+|---|---:|---:|
+| Hanya same-era | 2.437 | 8,9 |
+| Hanya cross-era | 569 | 2,1 |
+| Keduanya | 24.238 | 89,0 |
+| Tidak keduanya | 0 | 0,0 |
+
+| Strata | Pasangan | n | Effect size | p |
+|---|---|---:|---:|---:|
+| same | 0.4 vs 0.0 | 26.675 | +0,175 | 1,76e-56 |
+| same | 0.4 vs 0.2 | 26.675 | -0,007 | 5,33e-01 |
+| same | 0.4 vs 0.5 | 26.675 | +0,302 | 3,02e-125 |
+| same | 0.4 vs 1.0 | 26.675 | +0,886 | di bawah 1e-300 |
+| cross | 0.4 vs 0.0 | 24.807 | +0,329 | 2,21e-75 |
+| cross | 0.4 vs 0.2 | 24.807 | +0,208 | 1,71e-26 |
+| cross | 0.4 vs 0.5 | 24.807 | +0,005 | 8,17e-01 |
+| cross | 0.4 vs 1.0 | 24.807 | +0,452 | 3,44e-176 |
+
+Tiga hal yang terbaca:
+
+**Keunggulan hybrid atas metadata murni lebih besar di cross-era**, 0,329,
+dibanding same-era, 0,175. Artinya kekuatan metadata terletak pada film sezaman,
+sedangkan nilai tambah semantik paling terasa lintas era.
+
+**`alpha` 0.4 dan 0.2 tidak dapat dibedakan di same-era**, dengan effect size
+-0,007 dan p 0,53.
+
+**`alpha` 0.4 dan 0.5 tidak dapat dibedakan di cross-era**, dengan effect size
+0,005 dan p 0,82.
+
+### 18.6 Uji Statistik pada Seluruh Query
+
+| Item | Nilai |
+|---|---|
+| Friedman statistic | 18.931,97 |
+| Friedman p-value | 0,0 |
+| Critical difference Nemenyi | 0,0546 |
+| `q_alpha` untuk k = 7 | 2,949 |
+| Pasangan setara | `0.0` dengan `0.6` (p = 1,000), `0.2` dengan `0.5` (p = 0,925) |
+
+| `alpha` | Rata-rata nDCG | Average rank |
+|---|---:|---:|
+| 0.4 | 0,1347 | 3,546 |
+| 0.2 | 0,1327 | 3,628 |
+| 0.5 | 0,1295 | 3,649 |
+| 0.6 | 0,1184 | 3,887 |
+| 0.0 | 0,1233 | 3,890 |
+| 0.8 | 0,0835 | 4,455 |
+| 1.0 | 0,0519 | 4,945 |
+
+| Pasangan | Selisih rata-rata | Persen seri | Alpha pertama menang (persen query berselisih) | Effect size | p |
+|---|---:|---:|---:|---:|---:|
+| 0.4 vs 0.2 | +0,0019 | 59,8 | 52,2 | +0,059 | 7,51e-08 |
+| 0.4 vs 0.0 | +0,0113 | 54,5 | 59,2 | +0,244 | 1,38e-122 |
+| 0.4 vs 0.5 | +0,0052 | 64,2 | 59,1 | +0,245 | 3,76e-97 |
+| 0.4 vs 0.6 | +0,0163 | 57,0 | 64,8 | +0,404 | di bawah 1e-300 |
+| 0.4 vs 1.0 | +0,0827 | 49,7 | 85,5 | +0,825 | di bawah 1e-300 |
+| 0.0 vs 0.6 | +0,0049 | 50,1 | 51,9 | +0,064 | 8,78e-11 |
+| 0.0 vs 1.0 | +0,0714 | 50,5 | 77,9 | +0,683 | di bawah 1e-300 |
+| 0.0 vs 0.2 | -0,0094 | 63,7 | 34,7 | -0,395 | 1,13e-253 |
+
+Dengan 27.244 query, hampir semua perbedaan menjadi signifikan, sekecil apa pun.
+Karena itu effect size yang dipakai untuk memutuskan perbedaan mana yang layak
+dibahas.
+
+Perbedaan yang dapat diabaikan hanya `0.4` lawan `0.2`, dengan effect size 0,059.
+Perbedaan besar hanya `0.4` lawan `1.0`, dengan effect size 0,825. Rentang 0.2
+sampai 0.5 dianggap setara secara praktis.
+
+Perlu dicatat satu keanehan yang konsisten: urutan average rank menempatkan
+`0.6` sedikit di atas `0.0`, padahal rata-rata nDCG `0.0` lebih tinggi. Average
+rank menghitung frekuensi menang per query, sedangkan rata-rata menghitung
+besarnya kemenangan. Konfigurasi yang menang tipis di banyak query bisa kalah
+dari yang menang besar di sedikit query.
+
+### 18.7 Grafik
+
+Enam grafik dihasilkan dari artefak yang sama.
+
+| Grafik | Isi | File |
+|---|---|---|
+| 1 | Kurva empat metrik terhadap `alpha` | `metric_curve_alpha.png` |
+| 2 | Profil selisih tahun per `alpha` | `temporal_profile_alpha.png` |
+| 3 | Stratifikasi same-era dan cross-era | `stratified_era_alpha.png` |
+| 4 | Effect size per pasangan | `effect_size_wilcoxon.png` |
+| 5 | Diagram critical difference | `critical_difference_ndcg.png` |
+| 6 | Persentase query tanpa hasil | `zero_share_alpha.png` |
+
+Semua tersimpan di `results/figures/`.
+
+### 18.8 Output
+
+| File | Isi |
+|---|---|
+| `results/evaluations/metric_summary.csv` | Empat metrik untuk tujuh `alpha` |
+| `results/evaluations/metric_manifest_A.json` | Konfigurasi dan hasil metrik |
+| `results/evaluations/per_query_ndcg.npz` | nDCG@10 per query, bahan uji statistik |
+| `results/evaluations/stat_ranks.csv` | Rata-rata nDCG dan average rank |
+| `results/evaluations/stat_nemenyi.csv` | Matriks p Nemenyi |
+| `results/evaluations/stat_wilcoxon.csv` | Pasangan, effect size, persen seri |
+| `results/evaluations/stat_manifest.json` | Konfigurasi dan hasil uji |
+| `results/evaluations/temporal_bias_profile.csv` | Profil selisih tahun per skenario |
+| `results/evaluations/temporal_bias_manifest.json` | Konfigurasi profil tahun |
+| `results/evaluations/metric_stratified_era.csv` | nDCG same-era dan cross-era |
+| `results/evaluations/metric_stratified_era_tests.csv` | Uji Wilcoxon per strata |
+| `results/figures/*.png` | Enam grafik |
+
+## 19. Phase 10 - Sensitivitas `MAX_NEIGHBORS`
+
+**Tanggal pencatatan:** 14 Desember 2026.
+
+### 19.1 Konfigurasi
+
+| Item | Nilai |
+|---|---|
+| `MAX_NEIGHBORS` | 50, dibandingkan dengan 20 |
+| `MIN_SHARED_USERS` | 3, sama |
+| `Q_eval` | 27.244, sama |
+| Perankingan | Tidak dihitung ulang |
+
+Peringkat in-pool tidak berubah, karena dibangun dari embedding dan metadata,
+bukan dari `Rel_q`. Yang berubah hanya kunci jawabannya.
+
+### 19.2 Dampak pada `Rel_q`
+
+| Item | K = 20 | K = 50 |
+|---|---:|---:|
+| Median `\|Rel_q\|` | 20 | 50 |
+| Query dengan tetangga penuh | - | 90,9 persen |
+| Query dengan lebih dari 20 tetangga | - | 95,1 persen |
+| Median selisih tahun `Rel_q` | 4,0 | 5,0 |
+
+Batas 20 ternyata memotong hampir semua query, sehingga uji ini bukan
+formalitas.
+
+### 19.3 Hasil Metrik K = 50
+
+| `alpha` | `P@10` | `R@10` | `nDCG@10` | `AP@10` |
+|---|---:|---:|---:|---:|
+| 0.0 | 0,1328 | 0,0273 | 0,1572 | 0,0185 |
+| 0.2 | 0,1437 | 0,0296 | 0,1690 | 0,0200 |
+| 0.4 | **0,1458** | **0,0301** | **0,1716** | **0,0202** |
+| 0.5 | 0,1395 | 0,0288 | 0,1649 | 0,0191 |
+| 0.6 | 0,1265 | 0,0261 | 0,1506 | 0,0171 |
+| 0.8 | 0,0887 | 0,0185 | 0,1065 | 0,0115 |
+| 1.0 | 0,0561 | 0,0118 | 0,0673 | 0,0069 |
+
+`P@10` dan `nDCG@10` naik, sedangkan `R@10` dan `AP@10` turun. Arah yang
+berlawanan ini bukan kemunduran sistem, melainkan konsekuensi soal yang berubah:
+penyebut recall naik dari sekitar 20 ke sekitar 50, dan presisi dihitung terhadap
+himpunan relevan yang lebih besar.
+
+### 19.4 Ketahanan Kesimpulan
+
+| `alpha` | nDCG K = 20 | nDCG K = 50 | Rasio |
+|---|---:|---:|---:|
+| 0.0 | 0,1233 | 0,1572 | 1,275 |
+| 0.2 | 0,1327 | 0,1690 | 1,274 |
+| 0.4 | 0,1347 | 0,1716 | 1,274 |
+| 0.5 | 0,1295 | 0,1649 | 1,273 |
+| 0.6 | 0,1184 | 0,1506 | 1,272 |
+| 0.8 | 0,0835 | 0,1065 | 1,275 |
+| 1.0 | 0,0519 | 0,0673 | 1,297 |
+
+Rata-rata rasio 1,277 dengan simpangan baku 0,009. Kurva terangkat seragam,
+bukan berubah bentuk. Artinya batas tetangga menggeser level nilai, tidak
+menggeser titik optimum.
+
+| Item | K = 20 | K = 50 |
+|---|---:|---:|
+| Friedman statistic | 18.931,97 | 20.903,60 |
+| Urutan `alpha` | 0.4, 0.2, 0.5, 0.6, 0.0, 0.8, 1.0 | sama |
+| Pasangan setara | `0.0` dengan `0.6`, `0.2` dengan `0.5` | sama |
+| Effect size `0.4` vs `1.0` | +0,825 | +0,809 |
+| Effect size `0.4` vs `0.2` | +0,059 | +0,063 |
+| Query nol di semua `alpha` | 40,8 persen | 30,8 persen |
+
+Seluruh effect size bergeser kurang dari 0,02 dan tidak ada yang berpindah kelas.
+Persen kemenangan `0.4` atas `0.2` di antara query berselisih tetap 52,2 persen
+di kedua setup.
+
+Satu detail yang perlu dicatat: `alpha` 1.0 mendapat lift terbesar, 1,297.
+Artinya kunci jawaban yang diperluas sedikit lebih ramah kepada jalur semantik
+murni, tetapi `alpha` 0.4 tetap menang 2,55 kali. Kesimpulan bertahan bahkan
+terhadap kunci jawaban yang sedikit bias ke arah konfigurasi yang kalah.
+
+### 19.5 Batasan Uji Ini
+
+- Stratifikasi era belum diulang pada K = 50, sehingga temuan rasio 3,09 sampai
+  1,47 belum diverifikasi ulang.
+- Uji ini membandingkan dua nilai, bukan memilih nilai yang benar. Tidak ada
+  validasi eksternal yang menyatakan 20 atau 50 lebih tepat.
+- Median selisih tahun `Rel_q` naik dari 4,0 ke 5,0, tetapi sebagian kenaikan itu
+  mekanis: median dari himpunan 50 tetangga otomatis lebih lebar daripada median
+  dari 20 tetangga.
+
+### 19.6 Output
+
+| File | Isi |
+|---|---|
+| `results/evaluations/relq_cosine_t3_k50.npz` | `Rel_q` dengan 50 tetangga |
+| `results/evaluations/metric_summary_k50.csv` | Metrik pada K = 50 |
+| `results/evaluations/metric_comparison_k20_k50.csv` | Perbandingan dua setup |
+| `results/evaluations/per_query_ndcg_k50.npz` | nDCG@10 per query pada K = 50 |
+| `results/evaluations/stat_ranks_k50.csv` | Average rank pada K = 50 |
+| `results/evaluations/stat_nemenyi_k50.csv` | Matriks p Nemenyi pada K = 50 |
+| `results/evaluations/stat_wilcoxon_k50.csv` | Effect size pada K = 50 |
+| `results/evaluations/sensitivity_k50_manifest.json` | Konfigurasi dan hasil |
+| `results/figures/sensitivity_k50.png` | Kurva dan effect size dua setup |
+
+## 20. Rencana Berikutnya
+
+Yang sudah selesai dan tidak lagi masuk daftar: ground truth item-to-item,
+metrik `Precision@K`, `Recall@K`, `nDCG@K`, dan `AP@K`, pemilihan `alpha`
+terbaik, uji signifikansi statistik, stratifikasi era, serta sensitivitas
+`MAX_NEIGHBORS`.
 
 Belum dieksekusi:
 
-1. Analisis distribusi skor dan titik netral efektif `alpha` (RQ4).
-2. Metrik beyond-accuracy: coverage, Gini, diversity, novelty.
-3. Ground truth item-to-item dan pengukuran irisan dengan dataset eksternal.
-4. Metrik Precision@K, Recall@K, MAP@K, NDCG@K.
-5. Pemilihan `alpha` terbaik berdasarkan metrik dan uji signifikansi.
-6. Recommendation engine untuk query film tunggal.
+1. Sensitivitas `Rel_q` dengan jendela waktu 2015 ke atas, untuk mengurangi
+   censoring temporal pada rating lama.
+2. Ablasi 16 token `decade_*` pada fitur metadata. Ini satu-satunya uji yang
+   berpotensi membalik kesimpulan, karena era-lock jalur metadata diduga berasal
+   dari token tersebut. Butuh pembangunan ulang matriks metadata, fusion, dan
+   perankingan in-pool.
+3. Gabungan dua uji di atas sebagai uji ketahanan terakhir.
+4. Metrik beyond-accuracy: catalog coverage sudah dihitung di Bagian 17, tetapi
+   Gini, intra-list diversity, dan novelty belum.
+5. Duplicate-slot rate, yaitu porsi slot rekomendasi yang berisi film dengan teks
+   kembar.
+6. Recommendation engine untuk query film tunggal. Seluruh logika fusion dan
+   perankingan masih berada di dalam notebook, belum ada modul yang dapat
+   dipanggil dari `src/`.
+7. Keputusan pembimbing mengenai definisi final `Rel_q`, ambang candidate pool,
+   status TMDB `/similar`, dan varian metrik yang dilaporkan.
+8. Penulisan Bab III dan Bab IV.
 
-Tahap fitur dan fusion dianggap selesai. Tahap berikutnya adalah evaluasi, yang
-membutuhkan ground truth dan belum dimulai.
+Urutan yang disarankan: keputusan pembimbing didahulukan sebelum ablasi token
+dekade, karena keputusan itu dapat mengubah `Rel_q` dan membuat ablasi harus
+diulang.

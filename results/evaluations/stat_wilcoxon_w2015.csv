@@ -1,0 +1,5 @@
+pasangan,persen_seri,menang_persen_tidak_seri,rank_biserial,p_wilcoxon
+0.4 vs 0.0,56.2,60.0,0.263,8.56e-124
+0.4 vs 0.2,61.1,52.7,0.073,5.04e-10
+0.4 vs 0.5,65.2,59.1,0.237,1.36e-80
+0.4 vs 1.0,50.7,84.3,0.814,<1e-300
