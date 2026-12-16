@@ -101,3 +101,6 @@ results/evaluations/*.npz
 results/evaluations/fusion_all_alphas_sample.csv
 # Hasil perankingan in-pool, bisa dibangun ulang dari notebook 08
 results/inpool/*.csv
+
+results/inpool/*.csv
+results/inpool_tanpa_dekade/*.csv

@@ -5,7 +5,8 @@ evaluasi. Bagian 1-11 mendokumentasikan run baseline semantik sebagai arsip.
 Bagian 12 mencatat run aktif dengan MPNet, Bagian 13 pipeline metadata, Bagian
 14 late fusion, Bagian 15 funnel MovieLens dan candidate pool, Bagian 16 ground
 truth `Rel_q`, Bagian 17 perankingan in-pool, Bagian 18 metrik dan uji statistik,
-dan Bagian 19 sensitivitas `MAX_NEIGHBORS`.
+Bagian 19 sensitivitas `MAX_NEIGHBORS`, Bagian 20 sensitivitas jendela waktu
+`Rel_q`, dan Bagian 21 ablasi token `decade_*`.
 
 Bagian 18 berisi evaluasi kuantitatif, tetapi dokumen ini tetap mencatat eksekusi
 teknis, bukan naskah hasil. Pembahasan dan kesimpulan untuk laporan ditulis
@@ -14,9 +15,10 @@ terpisah.
 > **Status dokumen:** Bagian 1-11 mendokumentasikan run baseline 396.254 film
 > pada 12 November 2026 dan disimpan sebagai arsip. Run aktif memakai dataset
 > pemodelan 386.886 film dengan model MPNet; ringkasannya ada di Bagian 12.
-> Phase 4 sampai 10, yaitu matriks metadata, late fusion, funnel MovieLens,
-> ground truth, perankingan in-pool, evaluasi, dan sensitivitas, didokumentasikan
-> di Bagian 13 sampai 19. Path artifact pada bagian 1-11 mengikuti lokasi saat
+> Phase 4 sampai 12, yaitu matriks metadata, late fusion, funnel MovieLens,
+> ground truth, perankingan in-pool, evaluasi, sensitivitas `MAX_NEIGHBORS`,
+> sensitivitas jendela waktu, dan ablasi token `decade_*`, didokumentasikan
+> di Bagian 13 sampai 21. Path artifact pada bagian 1-11 mengikuti lokasi saat
 > run; di repository sekarang baseline disimpan di
 > `artifacts/archive/semantic_baseline/`.
 
@@ -1194,22 +1196,266 @@ terhadap kunci jawaban yang sedikit bias ke arah konfigurasi yang kalah.
 | `results/evaluations/sensitivity_k50_manifest.json` | Konfigurasi dan hasil |
 | `results/figures/sensitivity_k50.png` | Kurva dan effect size dua setup |
 
-## 20. Rencana Berikutnya
+## 20. Phase 11 - Sensitivitas Jendela Waktu `Rel_q`
+
+**Tanggal pencatatan:** 16 Desember 2026.
+
+### 20.1 Konfigurasi
+
+| Item | Nilai |
+|---|---|
+| `WINDOW_START` | 2015-01-01 (UTC) |
+| `POSITIVE_THRESHOLD` | 4,0 |
+| `MIN_SHARED_USERS` | 3 |
+| `MAX_NEIGHBORS` | 20 |
+| `BLOCK` | 500 |
+| Candidate pool | 31.326, tetap |
+| Perankingan in-pool | Tidak dihitung ulang, tetap |
+
+Peringkat in-pool tidak dihitung ulang karena dibangun dari embedding dan
+metadata, bukan dari `Rel_q`. Yang berubah hanya kunci jawabannya.
+
+### 20.2 Dampak pada `Rel_q`
+
+| Item | Nilai |
+|---|---:|
+| Rating dibaca | 32.000.204 |
+| Rating sejak 2015 | 12.902.312 |
+| Rating positif pada pool | 6.295.045 |
+| User terlibat | 72.380 |
+| Film tanpa rating jendela | 1.695 |
+| Pasangan unik | 24.314.047 |
+| `Q_eval` | 24.684 |
+| Persen pool | 78,8 |
+| Median `\|Rel_q\|` | 20 |
+| Median selisih tahun `Rel_q` | 5,5 |
+
+### 20.3 Hasil Metrik
+
+| `alpha` | `P@10` | `R@10` | `nDCG@10` | `AP@10` |
+|---|---:|---:|---:|---:|
+| 0.0 | 0,1036 | 0,0529 | 0,1272 | 0,0366 |
+| 0.2 | 0,1120 | 0,0571 | 0,1368 | 0,0396 |
+| 0.4 | **0,1137** | **0,0580** | **0,1391** | **0,0400** |
+| 0.5 | 0,1092 | 0,0557 | 0,1341 | 0,0381 |
+| 0.6 | 0,0996 | 0,0508 | 0,1230 | 0,0343 |
+| 0.8 | 0,0707 | 0,0362 | 0,0879 | 0,0235 |
+| 1.0 | 0,0449 | 0,0230 | 0,0556 | 0,0142 |
+
+### 20.4 Efek Komposisi
+
+nDCG agregat naik sekitar 0,004 di semua `alpha` dibanding baseline. Kenaikan
+ini bukan perbaikan sistem. Sebanyak 2.560 query keluar dari `Q_eval`; query
+tersebut adalah query yang sulit, dengan rata-rata nDCG sekitar 0,04. Pada
+24.684 query yang sama, nDCG `alpha` 0.4 justru turun dari 0,1442 menjadi
+0,1391, dengan effect size rank-biserial 0,139 yang tergolong kecil.
+
+Karena itu nilai agregat tidak boleh dibandingkan langsung lintas konstruksi
+tanpa memeriksa query yang hilang.
+
+### 20.5 Ketahanan Kesimpulan
+
+| `alpha` | Rata-rata nDCG | Average rank |
+|---|---:|---:|
+| 0.4 | 0,1391 | 3,562 |
+| 0.2 | 0,1368 | 3,653 |
+| 0.5 | 0,1341 | 3,656 |
+| 0.6 | 0,1230 | 3,889 |
+| 0.0 | 0,1272 | 3,913 |
+| 0.8 | 0,0879 | 4,422 |
+| 1.0 | 0,0556 | 4,905 |
+
+Friedman statistic 16.006,9 dengan p 0,000. Urutan `alpha` tidak berubah dan
+`alpha` 0.4 tetap tertinggi.
+
+| Pasangan | Persen seri | Menang (persen tidak seri) | Rank-biserial | p |
+|---|---:|---:|---:|---:|
+| 0.4 vs 0.0 | 56,2 | 60,0 | +0,263 | 8,56e-124 |
+| 0.4 vs 0.2 | 61,1 | 52,7 | +0,073 | 5,04e-10 |
+| 0.4 vs 0.5 | 65,2 | 59,1 | +0,237 | 1,36e-80 |
+| 0.4 vs 1.0 | 50,7 | 84,3 | +0,814 | di bawah 1e-300 |
+
+Effect size `0.4` lawan `0.0` bergerak dari 0,244 ke 0,263, dan `0.4` lawan
+`1.0` dari 0,825 ke 0,814. Keduanya tetap di kelas yang sama. Perbedaan `0.4`
+lawan `0.2` bergerak dari 0,059 ke 0,073, masih di bawah 0,1, sehingga rentang
+0.2 sampai 0.5 tetap setara secara praktis.
+
+Median selisih tahun `Rel_q` naik dari 4,0 menjadi 5,5. Median `|Rel_q|` tetap
+20, jadi pelebaran ini bukan artefak ukuran himpunan.
+
+### 20.6 Batasan Uji Ini
+
+- Stratifikasi era belum diulang pada jendela ini.
+- Nilai agregat tidak boleh dibandingkan langsung dengan baseline karena efek
+  komposisi.
+- Uji ini membandingkan dua konstruksi, bukan memilih konstruksi yang benar.
+
+### 20.7 Output
+
+| File | Isi |
+|---|---|
+| `results/evaluations/relq_cosine_t3_w2015.npz` | `Rel_q` untuk jendela 2015 ke atas |
+| `results/evaluations/metric_summary_w2015.csv` | Metrik empat metrik untuk tujuh `alpha` |
+| `results/evaluations/stat_wilcoxon_w2015.csv` | Effect size pasangan terhadap `alpha` 0.4 |
+| `results/evaluations/sensitivity_window_manifest.json` | Konfigurasi dan hasil |
+
+## 21. Phase 12 - Ablasi Token `decade_*`
+
+**Tanggal pencatatan:** 16 Desember 2026.
+
+### 21.1 Konfigurasi
+
+| Item | Nilai |
+|---|---|
+| Token dihapus | 16 token `decade_*`, `decade_1870` sampai `decade_2020` |
+| Kolom metadata sebelum | 709.132 |
+| Kolom metadata sesudah | 709.116 |
+| Nilai bukan nol sebelum | 3.598.847 |
+| Nilai bukan nol sesudah | 3.225.339 |
+| Candidate pool | 31.326 |
+| Query evaluasi | 27.244, sama |
+| `Rel_q` | `relq_cosine_t3.npz`, tidak berubah |
+| Perankingan | In-pool dihitung ulang tanpa kolom `decade_*` |
+| Normalisasi | Min-max di dalam pool |
+| `TOP_K` | 10 |
+| `BLOCK_SIZE` | 128 |
+| Batas era | 5 tahun |
+
+`Rel_q` dibangun dari rating MovieLens, bukan dari fitur, jadi kunci jawaban
+dan query tidak berubah. Yang perlu diulang hanya perankingan di dalam pool.
+
+### 21.2 Verifikasi
+
+| Pemeriksaan | Hasil |
+|---|---|
+| Baris per `alpha` | 272.440 |
+| Film query per `alpha` | 27.244 |
+| Self recommendation | 0 |
+| Skor minimum | 0,0000 pada `alpha` 0.0, 0,549490 pada `alpha` 1.0 |
+| Skor maksimum | 1,0 di semua `alpha` |
+| `alpha` 1.0 identik dengan baseline | Selisih absolut maksimum 0,0 |
+
+`alpha` 1.0 adalah semantik murni dan jalur semantik tidak diubah. Karena itu
+nDCG `alpha` 1.0 harus identik dengan baseline, 0,0519. Kontrol ini lolos.
+
+### 21.3 Hasil Metrik
+
+| `alpha` | `nDCG@10` base | `nDCG@10` ablasi | Delta | `P@10` base → ablasi | `R@10` base → ablasi | `AP@10` base → ablasi |
+|---|---:|---:|---:|---:|---:|---:|
+| 0.0 | 0,1233 | 0,1142 | -0,0091 | 0,1006 → 0,0926 | 0,0507 → 0,0468 | 0,0345 → 0,0324 |
+| 0.2 | 0,1327 | 0,1206 | -0,0121 | 0,1088 → 0,0981 | 0,0549 → 0,0496 | 0,0373 → 0,0343 |
+| 0.4 | 0,1347 | 0,1213 | -0,0134 | 0,1103 → 0,0981 | 0,0557 → 0,0496 | 0,0375 → 0,0342 |
+| 0.5 | 0,1295 | 0,1167 | -0,0128 | 0,1056 → 0,0940 | 0,0533 → 0,0475 | 0,0357 → 0,0325 |
+| 0.6 | 0,1184 | 0,1072 | -0,0111 | 0,0959 → 0,0862 | 0,0485 → 0,0436 | 0,0321 → 0,0294 |
+| 0.8 | 0,0835 | 0,0786 | -0,0049 | 0,0671 → 0,0629 | 0,0341 → 0,0319 | 0,0217 → 0,0206 |
+| 1.0 | 0,0519 | 0,0519 | 0,0000 | 0,0418 → 0,0418 | 0,0213 → 0,0213 | 0,0129 → 0,0129 |
+
+Keempat metrik turun di semua `alpha` yang memakai metadata dan tetap identik
+di `alpha` 1.0.
+
+### 21.4 Uji Statistik dan Urutan
+
+| `alpha` | Rata-rata nDCG | Average rank |
+|---|---:|---:|
+| 0.4 | 0,1213 | 3,641 |
+| 0.2 | 0,1206 | 3,695 |
+| 0.5 | 0,1167 | 3,732 |
+| 0.0 | 0,1142 | 3,890 |
+| 0.6 | 0,1072 | 3,923 |
+| 0.8 | 0,0786 | 4,355 |
+| 1.0 | 0,0519 | 4,764 |
+
+Friedman statistic 13.746,2 dengan p 0,000. Tiga teratas tetap 0.4, 0.2, 0.5.
+
+| Pasangan | Persen seri | Menang (persen tidak seri) | Rank-biserial | p |
+|---|---:|---:|---:|---:|
+| 0.4 vs 0.2 | 66,2 | 51,3 | +0,029 | 1,70e-02 |
+| 0.4 vs 0.0 | 61,5 | 57,9 | +0,197 | 4,47e-68 |
+| 0.4 vs 0.5 | 70,3 | 59,5 | +0,254 | 8,31e-87 |
+| 0.4 vs 0.6 | 63,2 | 64,5 | +0,394 | 4,17e-256 |
+| 0.4 vs 0.8 | 56,8 | 73,5 | +0,617 | di bawah 1e-300 |
+| 0.4 vs 1.0 | 54,6 | 81,3 | +0,766 | di bawah 1e-300 |
+
+| `alpha` | Rata-rata base | Rata-rata ablasi | Delta | Rank-biserial |
+|---|---:|---:|---:|---:|
+| 0.0 | 0,1233 | 0,1142 | -0,0091 | -0,300 |
+| 0.2 | 0,1327 | 0,1206 | -0,0121 | -0,375 |
+| 0.4 | 0,1347 | 0,1213 | -0,0134 | -0,404 |
+| 0.5 | 0,1295 | 0,1167 | -0,0128 | -0,417 |
+| 0.6 | 0,1184 | 0,1072 | -0,0111 | -0,426 |
+| 0.8 | 0,0835 | 0,0786 | -0,0049 | -0,408 |
+| 1.0 | 0,0519 | 0,0519 | 0,0000 | 0,000 |
+
+Perbedaan `0.4` lawan `0.2` tetap dapat diabaikan (0,029). Keunggulan hybrid
+atas metadata murni mengecil dari 0,244 ke 0,197, sedangkan keunggulan atas
+semantik murni tetap besar, dari 0,825 ke 0,766. Keduanya tidak berpindah kelas.
+
+### 21.5 Profil Tahun dan Stratifikasi Era
+
+| Skenario | Median selisih tahun base | Median selisih tahun ablasi | Dalam 5 tahun base | Dalam 5 tahun ablasi |
+|---|---:|---:|---:|---:|
+| `alpha` 0.0 | 3,0 | 8,5 | 84,7 | 22,8 |
+| `alpha` 0.2 | 3,0 | 8,5 | 83,6 | 22,9 |
+| `alpha` 0.4 | 3,5 | 9,0 | 79,2 | 20,7 |
+| `alpha` 0.5 | 3,5 | 9,5 | 73,5 | 18,9 |
+| `alpha` 0.6 | 4,0 | 10,0 | 63,6 | 17,3 |
+| `alpha` 0.8 | 7,5 | 11,0 | 32,8 | 13,5 |
+| `alpha` 1.0 | 12,5 | 12,5 | 11,0 | 11,0 |
+
+| `alpha` | nDCG same base | nDCG same ablasi | nDCG cross base | nDCG cross ablasi | Rasio base | Rasio ablasi |
+|---|---:|---:|---:|---:|---:|---:|
+| 0.0 | 0,1140 | 0,0934 | 0,0369 | 0,0482 | 3,09 | 1,94 |
+| 0.2 | 0,1219 | 0,0983 | 0,0404 | 0,0513 | 3,02 | 1,92 |
+| 0.4 | 0,1219 | 0,0980 | 0,0428 | 0,0528 | 2,85 | 1,86 |
+| 0.5 | 0,1159 | 0,0941 | 0,0428 | 0,0512 | 2,71 | 1,84 |
+| 0.6 | 0,1043 | 0,0859 | 0,0410 | 0,0475 | 2,54 | 1,81 |
+| 0.8 | 0,0689 | 0,0609 | 0,0340 | 0,0366 | 2,03 | 1,66 |
+| 1.0 | 0,0384 | 0,0384 | 0,0261 | 0,0261 | 1,47 | 1,47 |
+
+Dua pola terbaca. Pertama, token `decade_*` adalah sumber utama era-lock jalur
+metadata: median selisih tahun `alpha` 0.0 bergerak dari 3,0 ke 8,5, dan rasio
+same-era terhadap cross-era dari 3,09 ke 1,94. Kedua, penurunan nDCG agregat
+berasal dari same-era, sementara cross-era justru naik di semua `alpha` yang
+memakai metadata. Artinya token dekade menukar akurasi lintas era dengan
+akurasi sezaman.
+
+### 21.6 Batasan Uji Ini
+
+- Uji dilakukan hanya dengan perankingan in-pool. Peringkat katalog penuh tidak
+  dihitung ulang.
+- Uji signifikansi per strata untuk perubahan same-era dan cross-era belum
+  dilakukan; yang tersedia baru nilai titik.
+- Ablasi ini belum digabung dengan `MAX_NEIGHBORS` 50 atau jendela waktu 2015+.
+- Nilai absolut same-era dan cross-era tidak boleh dibandingkan langsung karena
+  himpunan relevannya berbeda.
+
+### 21.7 Output
+
+| File | Isi |
+|---|---|
+| `results/evaluations/metric_summary_tanpa_dekade.csv` | Perbandingan metrik base dan ablasi |
+| `results/evaluations/stat_wilcoxon_tanpa_dekade.csv` | Effect size pasangan terhadap `alpha` 0.4 |
+| `results/evaluations/stat_ranks_tanpa_dekade.csv` | Average rank tanpa dekade |
+| `results/evaluations/pergeseran_tanpa_dekade.csv` | Pergeseran nDCG dan rank-biserial per `alpha` |
+| `results/evaluations/temporal_bias_tanpa_dekade.csv` | Profil selisih tahun tanpa dekade |
+| `results/evaluations/metric_stratified_era_tanpa_dekade.csv` | nDCG same-era dan cross-era tanpa dekade |
+| `results/evaluations/per_query_ndcg_tanpa_dekade.npz` | nDCG@10 per query tanpa dekade |
+| `results/evaluations/ablasi_dekade_manifest.json` | Konfigurasi dan hasil |
+| `results/inpool_tanpa_dekade/*.csv` | Tujuh tabel perankingan in-pool tanpa dekade |
+
+## 22. Rencana Berikutnya
 
 Yang sudah selesai dan tidak lagi masuk daftar: ground truth item-to-item,
 metrik `Precision@K`, `Recall@K`, `nDCG@K`, dan `AP@K`, pemilihan `alpha`
-terbaik, uji signifikansi statistik, stratifikasi era, serta sensitivitas
-`MAX_NEIGHBORS`.
+terbaik, uji signifikansi statistik, stratifikasi era, sensitivitas
+`MAX_NEIGHBORS`, sensitivitas jendela waktu `Rel_q`, serta ablasi token
+`decade_*`.
 
 Belum dieksekusi:
 
-1. Sensitivitas `Rel_q` dengan jendela waktu 2015 ke atas, untuk mengurangi
-   censoring temporal pada rating lama.
-2. Ablasi 16 token `decade_*` pada fitur metadata. Ini satu-satunya uji yang
-   berpotensi membalik kesimpulan, karena era-lock jalur metadata diduga berasal
-   dari token tersebut. Butuh pembangunan ulang matriks metadata, fusion, dan
-   perankingan in-pool.
-3. Gabungan dua uji di atas sebagai uji ketahanan terakhir.
+1. Gabungan uji jendela waktu dan ablasi dekade sebagai uji ketahanan terakhir.
+2. Uji signifikansi per strata untuk hasil ablasi dekade.
+3. Analisis distribusi skor dan titik netral efektif `alpha` (RQ4).
 4. Metrik beyond-accuracy: catalog coverage sudah dihitung di Bagian 17, tetapi
    Gini, intra-list diversity, dan novelty belum.
 5. Duplicate-slot rate, yaitu porsi slot rekomendasi yang berisi film dengan teks
@@ -1221,6 +1467,5 @@ Belum dieksekusi:
    status TMDB `/similar`, dan varian metrik yang dilaporkan.
 8. Penulisan Bab III dan Bab IV.
 
-Urutan yang disarankan: keputusan pembimbing didahulukan sebelum ablasi token
-dekade, karena keputusan itu dapat mengubah `Rel_q` dan membuat ablasi harus
-diulang.
+Urutan yang disarankan: keputusan pembimbing didahulukan karena dapat mengubah
+`Rel_q`, lalu uji ketahanan gabungan dan RQ4.

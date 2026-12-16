@@ -1,11 +1,12 @@
 # Research Design - Hybrid Recommendation Pipeline
 
 Dokumen ini menjelaskan desain penelitian dan keputusan teknis yang
-diimplementasikan pada **Phase 1-10**. Isinya meliputi pipeline fitur teks
+diimplementasikan pada **Phase 1-12**. Isinya meliputi pipeline fitur teks
 semantik berbasis SBERT, pipeline fitur metadata berbasis CountVectorizer, late
 fusion dengan tujuh nilai `alpha`, pembentukan candidate pool dari MovieLens-32M,
 konstruksi ground truth `Rel_q`, perankingan in-pool, evaluasi dengan empat
-metrik, uji statistik, stratifikasi era, dan sensitivitas `MAX_NEIGHBORS`, untuk
+metrik, uji statistik, stratifikasi era, sensitivitas `MAX_NEIGHBORS`,
+sensitivitas jendela waktu `Rel_q`, serta ablasi token `decade_*`, untuk
 dataset pemodelan 386.886 film.
 
 Recommendation engine belum diimplementasikan. Seluruh logika fusion dan
@@ -67,6 +68,8 @@ Sudah dikerjakan:
 - uji Friedman, Nemenyi, dan Wilcoxon dengan effect size,
 - stratifikasi era dan uji signifikansinya,
 - sensitivitas `MAX_NEIGHBORS` pada 20 dan 50,
+- sensitivitas jendela waktu `Rel_q` 2015 ke atas,
+- ablasi 16 token `decade_*` pada fitur metadata,
 - dokumentasi teknis.
 
 Belum dikerjakan:
@@ -74,8 +77,9 @@ Belum dikerjakan:
 - recommendation engine untuk query film tunggal,
 - analisis distribusi skor dan titik netral efektif `alpha` (RQ4),
 - metrik beyond-accuracy selain catalog coverage,
-- sensitivitas jendela waktu `Rel_q` dan ablasi token `decade_*`,
-- duplicate-slot rate.
+- duplicate-slot rate,
+- uji ketahanan gabungan jendela waktu × ablasi dekade,
+- uji signifikansi per strata untuk hasil ablasi dekade.
 
 ## 4. Dataset
 
@@ -727,6 +731,56 @@ menggeser level nilai tanpa mengubah bentuk kurva.
 Uji ini membandingkan dua nilai, bukan memilih nilai yang benar. Stratifikasi era
 juga belum diulang pada K = 50.
 
+## 10G. Sensitivitas Jendela Waktu `Rel_q`
+
+`Rel_q` dibangun dari seluruh riwayat rating. Film lama punya waktu lebih lama
+mengumpulkan rating daripada film baru, sehingga bisa terjadi censoring temporal.
+Karena itu co-occurrence dibangun ulang memakai hanya rating sejak 2015-01-01,
+sementara pool, query, dan peringkat in-pool tidak diubah.
+
+`Q_eval` menyusut menjadi 24.684 atau 78,8 persen pool; 1.695 film kehilangan
+seluruh ratingnya di jendela ini. Pada query yang sama (24.684), nDCG@10 `alpha`
+0.4 turun dari 0,1442 menjadi 0,1391 dengan effect size kecil, 0,139. Nilai
+agregat justru naik sekitar 0,004 di semua `alpha` karena efek komposisi: 2.560
+query yang keluar adalah query sulit dengan rata-rata nDCG sekitar 0,04.
+
+Urutan `alpha` tidak berubah dan `alpha` 0.4 tetap tertinggi. Effect size `0.4`
+lawan `0.0` bergerak dari 0,244 ke 0,263, `0.4` lawan `1.0` dari 0,825 ke
+0,814, dan `0.4` lawan `0.2` dari 0,059 ke 0,073. Ketiganya tetap di kelas yang
+sama. Median selisih tahun `Rel_q` naik dari 4,0 menjadi 5,5, sementara median
+`|Rel_q|` tetap 20, sehingga pelebaran ini bukan artefak ukuran himpunan.
+
+Stratifikasi era belum diulang pada jendela ini.
+
+## 10H. Ablasi Token `decade_*`
+
+Dari analisis bias era diketahui jalur metadata lebih terkunci era (median
+selisih tahun 3,0) daripada `Rel_q` (4,0). Untuk menguji apakah kecenderungan
+itu berasal dari informasi dekade, 16 token `decade_*` dicabut dari matriks
+metadata. Matriks menyusut dari 709.132 menjadi 709.116 kolom dan 3.598.847
+menjadi 3.225.339 nilai bukan nol. Pool, `Rel_q`, dan 27.244 query tidak
+berubah; yang diulang hanya perankingan in-pool dengan min-max di dalam pool.
+
+`alpha` 1.0 (semantik murni) identik dengan baseline, 0,0519, sebagai kontrol
+pipeline. Pada semua `alpha` yang memakai metadata, nDCG@10 turun: 0,1233
+menjadi 0,1142 pada `alpha` 0.0, dan 0,1347 menjadi 0,1213 pada `alpha` 0.4
+(delta -0,0091 dan -0,0134; rank-biserial -0,300 dan -0,404).
+
+Urutan `alpha` tidak berubah, yaitu 0.4, 0.2, 0.5, 0.0, 0.6, 0.8, 1.0.
+Perbedaan `0.4` lawan `0.2` tetap dapat diabaikan (0,029); keunggulan hybrid
+atas metadata murni mengecil dari 0,244 ke 0,197, sedangkan atas semantik murni
+tetap besar, dari 0,825 ke 0,766.
+
+Era-lock metadata berkurang tajam: median selisih tahun `alpha` 0.0 bergerak
+dari 3,0 ke 8,5 dan rasio same-era terhadap cross-era dari 3,09 ke 1,94.
+Penurunan nDCG agregat seluruhnya berasal dari same-era; cross-era justru naik
+di semua `alpha` ber-metadata (misalnya `alpha` 0.4 dari 0,0428 ke 0,0528).
+Artinya token dekade menukar relevansi lintas era dengan relevansi sezaman.
+
+Uji ini belum memuat signifikansi per strata, belum digabung dengan
+`MAX_NEIGHBORS` 50 atau jendela waktu 2015+, dan tidak mengulang peringkat
+katalog penuh.
+
 ## 11. Keputusan dan Rasional
 
 | Keputusan | Alasan | Alternatif | Dampak |
@@ -757,6 +811,8 @@ juga belum diulang pada K = 50.
 | Metrik lewat `ir_measures` | Empat metrik sekaligus dengan implementasi `pytrec_eval` | Implementasi manual | ID query dan dokumen diubah ke string |
 | Effect size, bukan hanya p-value | Dengan 27.244 query hampir semua perbedaan signifikan | Hanya p-value | Selisih 0.4 lawan 0.2 dinilai dapat diabaikan |
 | Batas era 5 tahun | Memisahkan tetangga sezaman dan lintas era pada skala yang masuk akal | 3 atau 10 tahun | Rasio same/cross bergerak dari 3,09 ke 1,47 |
+| Sensitivitas jendela waktu 2015+ | Mengurangi censoring temporal rating lama | Tanpa batas waktu | `Q_eval` 24.684; urutan `alpha` tetap; nDCG 0.4 0,1391; bias era `Rel_q` 5,5 |
+| Ablasi token `decade_*` | Menguji apakah era-lock metadata berasal dari informasi tahun | Tanpa ablasi | nDCG metadata turun 0,005-0,013; median selisih tahun 3,0 menjadi 8,5; urutan `alpha` tetap; cross-era naik |
 
 ## 12. Asumsi
 
@@ -802,7 +858,6 @@ juga belum diulang pada K = 50.
 - Sebagian pasangan memiliki skor identik, sehingga urutan peringkat di
   antaranya tidak bermakna. Ini terutama terjadi pada jalur metadata.
 - Sanity check similarity belum merupakan evaluasi formal.
-- Belum ada ground truth dan metrik Precision/Recall/MAP pada tahap ini.
 - Normalisasi min-max sensitif terhadap outlier. Satu kandidat dengan skor sangat
   tinggi menekan skor kandidat lain ke bawah.
 - Sebaran skor kedua jalur berbeda, sehingga nilai `alpha` belum tentu
@@ -821,6 +876,15 @@ juga belum diulang pada K = 50.
 - Kunci jawaban bias era, dengan median selisih tahun 4,0 berbanding 15,5 untuk
   film acak, sehingga sebagian keunggulan `alpha` rendah searah dengan bias itu.
 - Stratifikasi era belum diulang pada `MAX_NEIGHBORS` 50.
+- Sensitivitas jendela waktu 2015+ menaikkan nDCG agregat karena efek komposisi;
+  pada query yang sama nDCG `alpha` 0.4 justru turun dari 0,1442 ke 0,1391.
+  Median selisih tahun `Rel_q` melebar dari 4,0 ke 5,5.
+- Stratifikasi era belum diulang pada jendela waktu 2015+.
+- Ablasi token `decade_*` menurunkan nDCG semua `alpha` ber-metadata sebesar
+  0,005 sampai 0,013, terutama di same-era, sedangkan cross-era justru naik;
+  uji signifikansi per strata untuk perubahan ini belum dilakukan.
+- Ablasi token `decade_*` belum digabung dengan `MAX_NEIGHBORS` 50 atau jendela
+  waktu 2015+.
 - Nilai absolut nDCG@10 sekitar 0,13 tidak boleh dibaca sebagai ukuran mutlak
   kualitas sistem, karena sangat bergantung pada ketatnya definisi `Rel_q`.
 - Definisi `Rel_q` masih menunggu keputusan pembimbing.
@@ -829,7 +893,7 @@ juga belum diulang pada K = 50.
 
 ## 14. Reproducibility
 
-Urutan reproduksi Phase 1 sampai 10:
+Urutan reproduksi Phase 1 sampai 12:
 
 ```text
 1. Load raw CSV
@@ -860,6 +924,9 @@ Urutan reproduksi Phase 1 sampai 10:
 26. Uji Friedman, Nemenyi, Wilcoxon dengan effect size
 27. Stratifikasi era dan uji per strata
 28. Sensitivitas MAX_NEIGHBORS=50
+29. Sensitivitas jendela waktu 2015+: bangun ulang Rel_q, hitung metrik
+30. Ablasi 16 token decade_*: hapus kolom, perankingan ulang in-pool, metrik,
+    statistik, profil tahun, stratifikasi era
 ```
 
 Semua parameter penting dicatat di
@@ -874,28 +941,26 @@ Semua parameter penting dicatat di
 `results/inpool/inpool_manifest.json`,
 `results/evaluations/metric_manifest_A.json`,
 `results/evaluations/stat_manifest.json`,
-`results/evaluations/temporal_bias_manifest.json`, dan
-`results/evaluations/sensitivity_k50_manifest.json`.
+`results/evaluations/temporal_bias_manifest.json`,
+`results/evaluations/sensitivity_k50_manifest.json`,
+`results/evaluations/sensitivity_window_manifest.json`, dan
+`results/evaluations/ablasi_dekade_manifest.json`.
 
 ## 15. Yang Belum Dikerjakan
 
 Sudah selesai dan tidak lagi masuk daftar: ground truth item-to-item, metrik
 `Precision@K`, `Recall@K`, `nDCG@K`, dan `AP@K`, pemilihan `alpha` terbaik, uji
-signifikansi statistik, stratifikasi era, dan sensitivitas `MAX_NEIGHBORS`.
+signifikansi statistik, stratifikasi era, sensitivitas `MAX_NEIGHBORS`,
+sensitivitas jendela waktu `Rel_q`, dan ablasi token `decade_*`.
 
-1. Sensitivitas `Rel_q` dengan jendela waktu 2015 ke atas, untuk mengurangi
-   censoring temporal pada rating lama.
-2. Ablasi 16 token `decade_*` pada fitur metadata, termasuk pembangunan ulang
-   matriks metadata, fusion, dan perankingan in-pool. Ini uji yang paling
-   berpotensi mengubah kesimpulan, karena era-lock jalur metadata diduga berasal
-   dari token tersebut.
-3. Gabungan dua uji di atas sebagai uji ketahanan terakhir.
-4. Analisis distribusi skor dan titik netral efektif `alpha` (RQ4).
-5. Metrik beyond-accuracy selain catalog coverage: Gini, intra-list diversity,
+1. Uji ketahanan gabungan jendela waktu 2015+ dan ablasi token `decade_*`.
+2. Uji signifikansi per strata untuk hasil ablasi token `decade_*`.
+3. Analisis distribusi skor dan titik netral efektif `alpha` (RQ4).
+4. Metrik beyond-accuracy selain catalog coverage: Gini, intra-list diversity,
    novelty.
-6. Duplicate-slot rate, yaitu porsi slot rekomendasi yang berisi film dengan teks
+5. Duplicate-slot rate, yaitu porsi slot rekomendasi yang berisi film dengan teks
    kembar.
-7. Recommendation engine untuk query film tunggal.
-8. Keputusan pembimbing mengenai definisi final `Rel_q`, ambang candidate pool,
+6. Recommendation engine untuk query film tunggal.
+7. Keputusan pembimbing mengenai definisi final `Rel_q`, ambang candidate pool,
    status TMDB `/similar`, dan varian metrik yang dilaporkan.
-9. Penulisan Bab III dan Bab IV.
+8. Penulisan Bab III dan Bab IV.

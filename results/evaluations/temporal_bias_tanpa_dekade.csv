@@ -1,0 +1,8 @@
+skenario,median_selisih_tahun,persen_dalam_5_tahun,persen_dalam_10_tahun
+alpha 0.0,8.5,22.8,61.9
+alpha 0.2,8.5,22.9,62.2
+alpha 0.4,9.0,20.7,58.6
+alpha 0.5,9.5,18.9,55.5
+alpha 0.6,10.0,17.3,52.5
+alpha 0.8,11.0,13.5,44.8
+alpha 1.0,12.5,11.0,39.3
