@@ -1,0 +1,77 @@
+{
+  "rows": [
+    {
+      "skenario": "Baseline",
+      "query_eval": 27244,
+      "ndcg_00": 0.1233,
+      "ndcg_02": 0.1327,
+      "ndcg_04": 0.1347,
+      "ndcg_05": 0.1295,
+      "ndcg_06": 0.1184,
+      "ndcg_08": 0.0835,
+      "ndcg_10": 0.0519,
+      "alpha_terbaik": 0.4,
+      "median_tahun_relq": 4.0,
+      "median_tahun_rekomendasi_04": 3.5
+    },
+    {
+      "skenario": "M = 50",
+      "query_eval": 27244,
+      "ndcg_00": 0.1572,
+      "ndcg_02": 0.169,
+      "ndcg_04": 0.1716,
+      "ndcg_05": 0.1649,
+      "ndcg_06": 0.1506,
+      "ndcg_08": 0.1065,
+      "ndcg_10": 0.0673,
+      "alpha_terbaik": 0.4,
+      "median_tahun_relq": 5.0,
+      "median_tahun_rekomendasi_04": 3.5
+    },
+    {
+      "skenario": "Jendela 2015+",
+      "query_eval": 24684,
+      "ndcg_00": 0.1272,
+      "ndcg_02": 0.1368,
+      "ndcg_04": 0.1391,
+      "ndcg_05": 0.1341,
+      "ndcg_06": 0.123,
+      "ndcg_08": 0.0879,
+      "ndcg_10": 0.0556,
+      "alpha_terbaik": 0.4,
+      "median_tahun_relq": 5.5,
+      "median_tahun_rekomendasi_04": 3.5
+    },
+    {
+      "skenario": "Ablasi decade_*",
+      "query_eval": 27244,
+      "ndcg_00": 0.1142,
+      "ndcg_02": 0.1206,
+      "ndcg_04": 0.1213,
+      "ndcg_05": 0.1167,
+      "ndcg_06": 0.1072,
+      "ndcg_08": 0.0786,
+      "ndcg_10": 0.0519,
+      "alpha_terbaik": 0.4,
+      "median_tahun_relq": 4.0,
+      "median_tahun_rekomendasi_04": 9.0
+    }
+  ],
+  "notes": {
+    "window_level_shift": {
+      "n_query": 24684,
+      "baseline": 0.1442,
+      "jendela": 0.1391
+    },
+    "ablasi": {
+      "alpha0_tahun_sebelum": 3.0,
+      "alpha0_tahun_sesudah": 8.5,
+      "cross_04_sebelum": 0.0428,
+      "cross_04_sesudah": 0.0528
+    },
+    "window_average_rank": {
+      "0.6": 3.889,
+      "0.0": 3.913
+    }
+  }
+}

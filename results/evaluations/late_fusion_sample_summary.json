@@ -1,0 +1,27 @@
+{
+  "seed": 42,
+  "n_query": 500,
+  "k": 10,
+  "jalur": {
+    "semantic": {
+      "baris": 5000,
+      "punya_ge10_vote_persen": 96.24,
+      "median_vote_count_tmdb": 2.0,
+      "median_numVotes_imdb": 88.0
+    },
+    "metadata": {
+      "baris": 5000,
+      "punya_ge10_vote_persen": 96.44,
+      "median_vote_count_tmdb": 2.0,
+      "median_numVotes_imdb": 64.0
+    }
+  },
+  "irisan": {
+    "film_dibandingkan": 500,
+    "rata_rata": 0.16,
+    "median": 0.0,
+    "irisan_0": 454,
+    "irisan_ge5": 2,
+    "irisan_10": 0
+  }
+}
